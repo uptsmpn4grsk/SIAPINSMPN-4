@@ -1,0 +1,22 @@
+{
+  "name": "SIAPIN — UPT SMP Negeri 4 Gresik",
+  "short_name": "SIAPIN",
+  "description": "Sistem Aplikasi Positif dan Negatif: pencatatan tata tertib & prestasi siswa.",
+  "id": "./",
+  "start_url": "./#/dashboard",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#E8ECFF",
+  "theme_color": "#0055C9",
+  "lang": "id",
+  "icons": [
+    { "src": "./img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Input Catatan", "url": "./#/input", "icons": [{ "src": "./img/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Konfirmasi", "url": "./#/konfirmasi", "icons": [{ "src": "./img/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
