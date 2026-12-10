@@ -29,6 +29,36 @@ function ilustrasiGedung(lebar) {
     '<rect x="228" y="90" width="11" height="14" rx="2"/><rect x="245" y="90" width="11" height="14" rx="2"/><rect x="228" y="114" width="11" height="14" rx="2"/><rect x="245" y="114" width="11" height="14" rx="2"/>' +
     '<path d="M6 154h268" stroke-linecap="round"/></svg>';
 }
+/* Gambar aset sekolah: tautan Drive → cadangan data URL dari server → gambar bawaan di folder img/ */
+var Aset = {
+  BAWAAN: { logo: 'img/logo-160.png', gedung: 'img/gedung.jpg' },
+  info: function (jenis) {
+    var b = (Sesi.boot && Sesi.boot.branding) || Layar.cfg || {};
+    return jenis === 'logo' ? { url: b.logoUrl, id: b.logoId } : { url: b.gedungUrl, id: b.gedungId };
+  },
+  img: function (jenis, atribut) {
+    var i = this.info(jenis), simpan = '';
+    try { simpan = i.id ? localStorage.getItem('siapin_aset_' + i.id) || '' : ''; } catch (e) { }
+    return '<img src="' + esc(simpan || i.url || this.BAWAAN[jenis]) + '" data-aset="' + jenis + '" data-id="' + esc(i.id || '') + '" onerror="Aset.cadangan(this)" referrerpolicy="no-referrer" ' + (atribut || '') + '>';
+  },
+  /* Tanda tangan kepala sekolah (privat): diambil sekali per sesi, ikut tergabung batch halaman; dibuang saat diganti/dihapus */
+  ttd: function () {
+    if (!(Sesi.boot && Sesi.boot.branding && Sesi.boot.branding.ttd)) return Promise.resolve('');
+    var self = this, k = Sesi.uid || '';
+    if (self._ttd && self._ttdUid === k) return self._ttd;
+    self._ttdUid = k;
+    return (self._ttd = Q('aset.ttd', {}).then(function (t) { return (t && t.url) || ''; }, function () { self._ttd = null; return ''; }));
+  },
+  cadangan: function (el) {
+    var jenis = el.getAttribute('data-aset'), id = el.getAttribute('data-id'), bawaan = Aset.BAWAAN[jenis];
+    var akhir = function () { el.onerror = null; el.src = bawaan; };
+    if (!id || el.getAttribute('data-coba')) return akhir();
+    el.setAttribute('data-coba', '1');
+    API.panggil('aset.lihat', { jenis: jenis }, { diam: true }).then(function (r) {
+      if (r && r.url) { try { localStorage.setItem('siapin_aset_' + id, r.url); } catch (e) { } el.src = r.url; } else akhir();
+    }).catch(akhir);
+  }
+};
 function logoSekolah() { var b = Sesi.boot && Sesi.boot.branding; return (b && b.logoUrl) || (Layar.cfg && Layar.cfg.logoUrl) || 'img/logo-160.png'; }
 function namaSekolah() { return (Sesi.boot && Sesi.boot.branding.namaSekolah) || (Layar.cfg && Layar.cfg.namaSekolah) || 'UPT SMP Negeri 4 Gresik'; }
 function sapaan(nama) {
@@ -56,7 +86,7 @@ var Shell = {
     var labelPendek = { dashboard: 'Dashboard', input: 'Input', konfirmasi: 'Konfirmasi', siswa: 'Data Siswa', rekap: 'Rekap', surat: 'Surat' };
     $('#app').innerHTML =
       '<div class="shell' + (this.ciut ? ' ciut' : '') + '">' +
-      '<aside class="sisi"><div class="merek"><div class="logo"><img src="' + esc(logoSekolah()) + '" alt="Logo sekolah" onerror="this.src=\'img/logo-160.png\'"></div><div><b>SIAPIN</b><small>' + esc(namaSekolah()) + '</small></div></div>' +
+      '<aside class="sisi"><div class="merek"><div class="logo">' + Aset.img('logo', 'alt="Logo sekolah"') + '</div><div><b>SIAPIN</b><small>' + esc(namaSekolah()) + '</small></div></div>' +
       '<nav class="nav" aria-label="Menu utama">' + menu + '</nav>' +
       '<button class="keluar" data-aksi="keluar">' + ikon('logout') + '<span>Keluar</span></button></aside>' +
       '<div class="utama"><div class="kolom"><header class="atas">' +
@@ -174,9 +204,9 @@ var Layar = {
   kartu: function (isi) { $('#app').innerHTML = '<main class="layar"><div class="kartu-layar">' + isi + '</div></main>'; },
   kepala: function () {
     var c = this.cfg || {};
-    return '<div class="logo-kotak"><img src="' + esc(c.logoUrl || 'img/logo-160.png') + '" alt="Logo ' + esc(c.namaSekolah || 'sekolah') + '" onerror="this.src=\'img/logo-160.png\'"></div><h1>SIAPIN</h1><p class="sub">Sistem Aplikasi Positif dan Negatif</p>';
+    return '<div class="logo-kotak">' + Aset.img('logo', 'alt="Logo ' + esc(c.namaSekolah || 'sekolah') + '"') + '</div><h1>SIAPIN</h1><p class="sub">Sistem Aplikasi Positif dan Negatif</p>';
   },
-  ilustrasi: function () { var c = this.cfg || {}; return '<div class="ilustrasi">' + (c.gedungUrl ? '<img src="' + esc(c.gedungUrl) + '" alt="Gedung sekolah">' : ilustrasiGedung(280)) + '</div>'; },
+  ilustrasi: function () { return '<div class="ilustrasi">' + Aset.img('gedung', 'alt="Gedung sekolah" class="foto-gedung"') + '</div>'; },
   kaki: function () { var c = this.cfg || {}; return '<p class="kaki">' + esc(c.namaSekolah || 'UPT SMP Negeri 4 Gresik') + (c.tahunAjaran ? ' · Tahun Ajaran ' + esc(c.tahunAjaran) : '') + '</p>'; },
   login: function () {
     var self = this;
@@ -196,7 +226,10 @@ var Layar = {
     gambar();
     API.panggil('auth.config', {}, { diam: true }).then(function (c) {
       var berubah = hashData(c) !== hashData(self.cfg); self.cfg = c; try { localStorage.setItem('siapin_cfg', JSON.stringify(c)); } catch (e) { }
-      if (berubah && Router.parse().id === 'login') gambar();
+      if (berubah && Router.parse().id === 'login') {                    /* gambar ulang tanpa menghapus isian yang sudah diketik */
+        var e1 = $('#lEmail'), s1 = $('#lSandi'), em = e1 ? e1.value : '', sd = s1 ? s1.value : '', fok = document.activeElement && document.activeElement.id;
+        gambar(); if (em && $('#lEmail')) $('#lEmail').value = em; if (sd && $('#lSandi')) $('#lSandi').value = sd; if (fok && $('#' + fok)) $('#' + fok).focus();
+      }
     }).catch(function (e) { if (!self.cfg) toast(e.message, 'galat'); });
     API.hangatkan('login');
   },

@@ -34,14 +34,14 @@ function teksPoin(p) { p = Number(p); return '<span class="' + (p < 0 ? 'angka-m
 function kosong(judul, pesan, ik, tombol) { return '<div class="kosong">' + ikon(ik || 'task_alt') + '<h3>' + esc(judul) + '</h3><p>' + esc(pesan || '') + '</p>' + (tombol || '') + '</div>'; }
 function bacaBerkas(file) { return new Promise(function (ok, gagal) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = gagal; r.readAsDataURL(file); }); }
 /* Kecilkan gambar di peramban sebelum dikirim (hemat kuota & cepat) */
-function kecilkanGambar(file, maks, mutu) {
+function kecilkanGambar(file, maks, mutu, png) {
   return new Promise(function (ok, gagal) {
     var img = new Image(), url = URL.createObjectURL(file);
     img.onload = function () {
       var s = Math.min(1, maks / Math.max(img.width, img.height)), c = document.createElement('canvas');
       c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-      var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url); ok({ data: c.toDataURL('image/jpeg', mutu || .82), mime: 'image/jpeg', nama: file.name });
+      var g = c.getContext('2d'); if (!png) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); } g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); ok(png ? { data: c.toDataURL('image/png'), mime: 'image/png', nama: file.name } : { data: c.toDataURL('image/jpeg', mutu || .82), mime: 'image/jpeg', nama: file.name });
     };
     img.onerror = function () { URL.revokeObjectURL(url); gagal(new Error('Berkas bukan gambar yang valid.')); };
     img.src = url;
@@ -101,7 +101,7 @@ function menuPop(anchor, html) {
 /* =========================== KLIEN API =========================== */
 var BACA = {};
 function aksiBaca(daftar) { daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
-aksiBaca('auth.config auth.boot badge.cek dash.data siswa.list siswa.detail catatan.list bukti.lihat rekap.data surat.list surat.unduh surat.verifikasi aturan.list kelas.list pengguna.list pengaturan.get log.list impor.pindai impor.lamaPindai siswa.naikPindai');
+aksiBaca('auth.config auth.boot badge.cek dash.data siswa.list siswa.detail catatan.list bukti.lihat rekap.data surat.list surat.unduh surat.verifikasi aturan.list kelas.list pengguna.list pengaturan.get log.list impor.pindai impor.lamaPindai siswa.naikPindai aset.lihat aset.ttd laporan.list laporan.unduh cadangan.data arsip.info arsip.catatan');
 function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
 ApiError.prototype = Object.create(Error.prototype);
 
@@ -231,7 +231,7 @@ var Data = {
     var self = this, f = function () { daftar.forEach(function (x) { var k = self.kunci(x[0], x[1] || {}); if (!self.c[k] && !self.inflight[k]) self._jaringan(x[0], x[1] || {}, k, true); }); };
     if (segera) f(); else if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 2500 }); else setTimeout(f, 900);
   },
-  simpanSesi: debounce(function () { try { var o = {}; Object.keys(Data.c).filter(function (k) { return k.indexOf('bukti.lihat') !== 0 && k.indexOf('surat.unduh') !== 0; }).sort(function (a, b) { return Data.c[b].t - Data.c[a].t; }).slice(0, 30).forEach(function (k) { o[k] = Data.c[k]; }); sessionStorage.setItem('swr_' + Sesi.uid, JSON.stringify(o)); } catch (e) { } }, 1200),
+  simpanSesi: debounce(function () { try { var o = {}; Object.keys(Data.c).filter(function (k) { return k.indexOf('bukti.lihat') !== 0 && k.indexOf('surat.unduh') !== 0 && k.indexOf('aset.') !== 0; }).sort(function (a, b) { return Data.c[b].t - Data.c[a].t; }).slice(0, 30).forEach(function (k) { o[k] = Data.c[k]; }); sessionStorage.setItem('swr_' + Sesi.uid, JSON.stringify(o)); } catch (e) { } }, 1200),
   pulihkanSesi: function () { try { var o = JSON.parse(sessionStorage.getItem('swr_' + Sesi.uid) || '{}'); Object.keys(o).forEach(function (k) { o[k].basi = true; Data.c[k] = o[k]; }); } catch (e) { } }
 };
 function Q(a, p, o) { return Data.ambil(a, p, o); }
