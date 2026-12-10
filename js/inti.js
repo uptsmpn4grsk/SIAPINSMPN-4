@@ -22,6 +22,12 @@ function inisial(n) { var p = String(n || '?').trim().split(/\s+/); return ((p[0
 function angka(n) { return Number(n || 0).toLocaleString('id-ID'); }
 function bertanda(n) { n = Number(n || 0); return (n > 0 ? '+' : '') + n; }
 function kondisi(p) { var b = (Sesi.boot && Sesi.boot.batas) || { wali: 70, bk: 50 }; p = Number(p); return p < b.bk ? 'panggil' : p < b.wali ? 'perhatian' : 'aman'; }
+/* v1.5: keterangan siapa yang mengonfirmasi / menolak catatan */
+function infoKonf(c) {
+  if (!c || !c.konf_oleh || (c.status !== 'Terkonfirmasi' && c.status !== 'Ditolak')) return '';
+  var tolak = c.status === 'Ditolak';
+  return '<small class="info-konf' + (tolak ? ' tolak' : '') + '">' + ikon(tolak ? 'close' : 'check', 'k') + (tolak ? 'Ditolak' : 'Dikonfirmasi') + ' oleh ' + esc(c.konf_oleh) + (c.konf_at ? ' · ' + fmtTgl(String(c.konf_at).slice(0, 10)) : '') + '</small>';
+}
 function avatar(nama, foto, kelas, poin) {
   var k = kelas || (poin !== undefined ? { aman: '', perhatian: 'a', panggil: 'm' }[kondisi(poin)] : '');
   if (foto) return '<span class="ava ' + (kelas || '') + '"><img src="' + esc(foto) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.textContent=\'' + esc(inisial(nama)) + '\'"></span>';
@@ -93,7 +99,11 @@ function menuPop(anchor, html) {
   var lama = $('.menu-pop'); if (lama) { lama.remove(); if (lama._anchor === anchor) return null; }
   var m = document.createElement('div'); m.className = 'menu-pop'; m.innerHTML = html; m._anchor = anchor; document.body.appendChild(m);
   var r = anchor.getBoundingClientRect(), w = m.offsetWidth;
+  if (anchor.closest && anchor.closest('.sisi')) { m.style.top = Math.max(10, Math.min(r.bottom - m.offsetHeight, innerHeight - m.offsetHeight - 10)) + 'px'; m.style.left = Math.min(r.right + 10, innerWidth - w - 10) + 'px'; return pasangTutupPop(m); }
   m.style.top = Math.min(r.bottom + 8, innerHeight - m.offsetHeight - 10) + 'px'; m.style.left = Math.max(10, Math.min(r.right - w, innerWidth - w - 10)) + 'px';
+  return pasangTutupPop(m);
+}
+function pasangTutupPop(m) {
   setTimeout(function () { document.addEventListener('click', function tutup(e) { if (!m.contains(e.target) || e.target.closest('button,a')) { m.remove(); document.removeEventListener('click', tutup); } }); }, 0);
   return m;
 }
@@ -101,7 +111,7 @@ function menuPop(anchor, html) {
 /* =========================== KLIEN API =========================== */
 var BACA = {};
 function aksiBaca(daftar) { daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
-aksiBaca('auth.config auth.boot badge.cek dash.data siswa.list siswa.detail catatan.list bukti.lihat rekap.data surat.list surat.unduh surat.verifikasi aturan.list kelas.list pengguna.list pengaturan.get log.list impor.pindai impor.lamaPindai siswa.naikPindai aset.lihat aset.ttd laporan.list laporan.unduh cadangan.data arsip.info arsip.catatan');
+aksiBaca('piket.data rapor.data auth.config auth.boot badge.cek dash.data siswa.list siswa.detail catatan.list bukti.lihat rekap.data surat.list surat.unduh surat.verifikasi aturan.list kelas.list pengguna.list pengaturan.get log.list impor.pindai impor.lamaPindai siswa.naikPindai aset.lihat aset.ttd laporan.list laporan.unduh cadangan.data arsip.info arsip.catatan lulusan.info lulusan.data');
 function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
 ApiError.prototype = Object.create(Error.prototype);
 
@@ -247,6 +257,7 @@ var Sesi = {
   simpan: function (token, me) {
     this.token = token; this.me = me; this.uid = me.email;
     try { localStorage.setItem('siapin_token', token); localStorage.setItem('siapin_me', JSON.stringify(me)); } catch (e) { }
+    if (window.Diam) Diam.catat(true);
   },
   simpanToken: function (t) { this.token = t; try { localStorage.setItem('siapin_token', t); } catch (e) { } },
   bootTersimpan: function () { try { return JSON.parse(localStorage.getItem('siapin_boot_' + this.uid) || 'null'); } catch (e) { return null; } },
@@ -267,6 +278,29 @@ var Sesi = {
   },
   boleh: function (id) { return !!(this.boot && this.boot.menu.some(function (m) { return m.id === id; })); },
   izin: function (k) { return !!(this.boot && this.boot.izin && this.boot.izin[k]); }
+};
+
+/* v1.5: keluar otomatis bila 60 menit tanpa aktivitas (dihitung bersama di semua tab browser) */
+var Diam = {
+  BATAS: 60 * 60000, K: 'siapin_aktif', t: 0, PESAN: 'Anda keluar otomatis karena tidak ada aktivitas selama 60 menit. Silakan masuk lagi.',
+  catat: function (paksa) { var n = Date.now(); if (!paksa && n - this.t < 15000) return; this.t = n; try { localStorage.setItem(this.K, String(n)); } catch (e) { } },
+  terakhir: function () { try { return Number(localStorage.getItem(this.K)) || 0; } catch (e) { return 0; } },
+  habis: function () { var t = this.terakhir(); return !!t && Date.now() - t > this.BATAS; },
+  keluar: function () {
+    if (!Sesi.token) return;
+    try { Modal.tutup(); } catch (e) { } var p = $('.menu-pop'); if (p) p.remove();
+    if (window.Shell) Shell.dibuat = false; document.body.classList.remove('app');
+    Sesi.berakhir(this.PESAN);
+  },
+  periksa: function () { if (Sesi.token && this.habis()) { this.keluar(); return true; } return false; },
+  pasang: function () {
+    var self = this;
+    var aktif = function () { if (!Sesi.token || Date.now() - self.t < 15000) return; if (!self.periksa()) self.catat(); };
+    ['pointerdown', 'keydown', 'wheel', 'touchstart', 'mousemove', 'scroll'].forEach(function (ev) { document.addEventListener(ev, aktif, { passive: true, capture: true }); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { self.t = 0; aktif(); } });
+    setInterval(function () { self.periksa(); }, 30000);
+    window.addEventListener('storage', function (e) { if (e.key === 'siapin_token' && !e.newValue && Sesi.token) { if (window.Shell) Shell.dibuat = false; document.body.classList.remove('app'); Sesi.hapus(); location.hash = '#/login'; } });
+  }
 };
 
 /* =========================== ROUTER =========================== */

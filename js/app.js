@@ -76,21 +76,22 @@ var Shell = {
   pastikan: function () { if (!this.dibuat || !$('.shell')) this.gambar(); },
   gambar: function () {
     var b = Sesi.boot, me = Sesi.me || {}; if (!b) return;
-    try { this.ciut = localStorage.getItem('siapin_ciut') === '1'; } catch (e) { }
+    this.ciut = true; try { this.ciut = localStorage.getItem('siapin_sisi_tetap') !== '1'; } catch (e) { }   // v1.5: bawaan ciut + buka saat disorot
     document.body.classList.add('app');
     var menu = b.menu.map(function (m) {
       return '<a href="#/' + m.id + '" data-menu="' + m.id + '" title="' + esc(m.label) + '">' + ikon(m.ikon) + '<span class="lbl">' + esc(m.label) + '</span>' + (m.id === 'konfirmasi' ? '<span class="lencana-nav" data-badge="usulan" hidden></span>' : '') + '</a>';
     }).join('');
-    var prioritas = ['dashboard', 'input', 'konfirmasi', 'siswa', 'rekap', 'surat'], bawah = [];
+    var prioritas = ['dashboard', 'input', 'konfirmasi', 'siswa', 'rekap', 'surat', 'piket'], bawah = [];
     prioritas.forEach(function (id) { if (bawah.length < 4 && b.menu.some(function (m) { return m.id === id; })) bawah.push(b.menu.filter(function (m) { return m.id === id; })[0]); });
-    var labelPendek = { dashboard: 'Dashboard', input: 'Input', konfirmasi: 'Konfirmasi', siswa: 'Data Siswa', rekap: 'Rekap', surat: 'Surat' };
+    var labelPendek = { dashboard: 'Dashboard', input: 'Input', konfirmasi: 'Konfirmasi', siswa: 'Data Siswa', rekap: 'Rekap', surat: 'Surat', piket: 'Piket' };
     $('#app').innerHTML =
       '<div class="shell' + (this.ciut ? ' ciut' : '') + '">' +
       '<aside class="sisi"><div class="merek"><div class="logo">' + Aset.img('logo', 'alt="Logo sekolah"') + '</div><div><b>SIAPIN</b><small>' + esc(namaSekolah()) + '</small></div></div>' +
       '<nav class="nav" aria-label="Menu utama">' + menu + '</nav>' +
+      '<button class="akun-sisi" data-aksi="menuAkun" title="' + esc(me.nama + ' · ' + me.peran) + '" aria-label="Menu akun ' + esc(me.nama) + '">' + avatar(me.nama, me.foto, 'kecil') + '<span class="lbl"><b>' + esc(me.nama) + '</b><small>' + esc(me.peran) + '</small></span></button>' +
       '<button class="keluar" data-aksi="keluar">' + ikon('logout') + '<span>Keluar</span></button></aside>' +
       '<div class="utama"><div class="kolom"><header class="atas">' +
-      '<button class="ikon-tbl tombol-ciut" data-aksi="ciut" aria-label="Ciutkan menu">' + ikon('menu_open') + '</button>' +
+      '<button class="ikon-tbl tombol-ciut" data-aksi="ciut" title="' + (this.ciut ? 'Kunci menu tetap terbuka' : 'Ciutkan menu (terbuka saat disorot)') + '" aria-label="' + (this.ciut ? 'Kunci menu tetap terbuka' : 'Ciutkan menu') + '">' + ikon('menu_open') + '</button>' +
       '<div class="judul-hp"><b id="judulHp">SIAPIN</b><small>' + esc(namaSekolah()) + '</small></div>' +
       '<div class="cari" role="search">' + ikon('search') + '<input id="cariGlobal" type="search" placeholder="Cari siswa, NIS, atau kelas…" autocomplete="off" data-input="cariGlobal" aria-label="Cari siswa"><div class="hasil" id="hasilCari" hidden></div></div>' +
       '<div class="kanan">' +
@@ -102,9 +103,23 @@ var Shell = {
         return '<a href="#/' + m.id + '" data-menu="' + m.id + '">' + ikon(m.ikon) + '<span>' + labelPendek[m.id] + '</span>' + (m.id === 'konfirmasi' ? '<span class="titik" data-badge="usulan" hidden></span>' : '') + '</a>';
       }).join('') + '<button data-aksi="lainnya">' + ikon('more_horiz') + '<span>Lainnya</span></button></nav>';
     this.dibuat = true;
+    this.sorot();
     $('.utama').addEventListener('scroll', function () { var a = $('.atas'); if (a) a.classList.toggle('gulir', this.scrollTop > 4); }, { passive: true });
     this.badge();
     if (Router.ctx) this.aktif(Router.ctx.id, Halaman[Router.ctx.id] && Halaman[Router.ctx.id].judul);
+  },
+  /* v1.5: menu samping membuka sendiri saat kursor mengarah ke sana, menutup sendiri saat kursor pergi */
+  sorot: function () {
+    var sisi = $('.sisi'), tBuka = null, tTutup = null;
+    if (!sisi || !window.matchMedia || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    var mini = function () { return sisi.getBoundingClientRect().width < 120 || sisi.classList.contains('buka'); };
+    var buka = function () { clearTimeout(tTutup); if (sisi.classList.contains('buka') || !mini()) return; clearTimeout(tBuka); tBuka = setTimeout(function () { sisi.classList.add('buka'); }, 120); };
+    var tutup = function (seketika) { clearTimeout(tBuka); clearTimeout(tTutup); if (seketika) sisi.classList.remove('buka'); else tTutup = setTimeout(function () { sisi.classList.remove('buka'); }, 250); };
+    sisi.addEventListener('mouseenter', buka);
+    sisi.addEventListener('mouseleave', function () { tutup(false); });
+    sisi.addEventListener('click', function (e) { if (e.target.closest('.nav a')) tutup(true); });
+    sisi.addEventListener('focusin', function (e) { if (e.target.matches && e.target.matches(':focus-visible')) { clearTimeout(tTutup); if (mini()) sisi.classList.add('buka'); } });
+    sisi.addEventListener('focusout', function (e) { if (!sisi.contains(e.relatedTarget)) tutup(false); });
   },
   aktif: function (id, judul) {
     var menuId = id === 'detail' ? 'siswa' : id;
@@ -130,7 +145,12 @@ var Global = {
       Sesi.hapus(); Shell.dibuat = false; document.body.classList.remove('app'); location.hash = '#/login';
     });
   },
-  ciut: function () { var s = $('.shell'); Shell.ciut = !Shell.ciut; s.classList.toggle('ciut', Shell.ciut); try { localStorage.setItem('siapin_ciut', Shell.ciut ? '1' : '0'); } catch (e) { } },
+  ciut: function (el) {
+    var s = $('.shell'); Shell.ciut = !Shell.ciut; s.classList.toggle('ciut', Shell.ciut); var sisi = $('.sisi'); if (sisi) sisi.classList.remove('buka');
+    try { localStorage.setItem('siapin_sisi_tetap', Shell.ciut ? '0' : '1'); } catch (e) { }
+    if (el && el.setAttribute) { el.title = Shell.ciut ? 'Kunci menu tetap terbuka' : 'Ciutkan menu (terbuka saat disorot)'; el.setAttribute('aria-label', Shell.ciut ? 'Kunci menu tetap terbuka' : 'Ciutkan menu'); }
+    toast(Shell.ciut ? 'Menu menutup sendiri dan terbuka saat disorot.' : 'Menu dikunci tetap terbuka.', 'info');
+  },
   tema: function () { Tema.tukar(); Router.segarkanDiam(); },
   menuAkun: function (el) {
     var me = Sesi.me || {};
@@ -297,7 +317,7 @@ var Setelah = {
     setTimeout(function () {                                        // prefetch 4 menu teratas milik peran saat idle
       if (!Sesi.boot) return;
       var daftar = [];
-      Sesi.boot.menu.slice(0, 6).forEach(function (m) { var d = Halaman[m.id]; if (d && d.muat) daftar = daftar.concat(d.muat({})); });
+      Sesi.boot.menu.filter(function (m) { return m.id !== 'rapor'; }).slice(0, 7).forEach(function (m) { var d = Halaman[m.id]; if (d && d.muat) daftar = daftar.concat(d.muat({})); });
       Data.prefetch(daftar);
     }, 1200);
     var niat = {};
@@ -352,6 +372,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') window.addEv
 /* =========================== MULAI =========================== */
 (function mulai() {
   Sesi.muat();
+  if (Sesi.token && Diam.habis()) { Sesi.hapus(); setTimeout(function () { toast(Diam.PESAN, 'peringatan', 8000); }, 400); }   // v1.5: 60 menit tanpa aktivitas
+  else if (Sesi.token && !Diam.terakhir()) Diam.catat(true);
+  Diam.pasang();
   window.addEventListener('hashchange', function () { Router.tampilkan(); });
   var r = Router.parse();
   API.hangatkan('app');

@@ -1,8 +1,8 @@
 /* Service worker SIAPIN: aset statis cache-dulu + segarkan di latar; navigasi jaringan-dulu dengan cadangan offline.
  * Permintaan ke Google Apps Script & Google TIDAK pernah di-cache. Naikkan VERSI setiap rilis. */
-var VERSI = 'siapin-1.2.0';
-var ASET = ['./', './index.html', './manifest.json', './css/style.css?v=1.2.0', './js/config.js?v=1.2.0', './js/ikon.js?v=1.2.0', './js/inti.js?v=1.2.0',
-  './js/halaman-1.js?v=1.2.0', './js/halaman-2.js?v=1.2.0', './js/app.js?v=1.2.0', './img/logo-160.png', './img/gedung.jpg', './img/icon-192.png', './img/favicon.png',
+var VERSI = 'siapin-1.5.0';
+var ASET = ['./', './index.html', './manifest.json', './css/style.css?v=1.5.0', './js/config.js?v=1.5.0', './js/ikon.js?v=1.5.0', './js/inti.js?v=1.5.0',
+  './js/halaman-1.js?v=1.5.0', './js/halaman-2.js?v=1.5.0', './js/halaman-3.js?v=1.5.0', './js/app.js?v=1.5.0', './img/logo-160.png', './img/gedung.jpg', './img/icon-192.png', './img/favicon.png',
   './fonts/poppins-latin-400-normal.woff2', './fonts/poppins-latin-500-normal.woff2', './fonts/poppins-latin-600-normal.woff2', './fonts/poppins-latin-700-normal.woff2'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(VERSI).then(function (c) { return c.addAll(ASET); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x !== VERSI; }).map(function (x) { return caches.delete(x); })); }).then(function () { return self.clients.claim(); })); });
