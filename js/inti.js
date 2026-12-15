@@ -34,8 +34,12 @@ function avatar(nama, foto, kelas, poin) {
   return '<span class="ava ' + k + '">' + esc(inisial(nama)) + '</span>';
 }
 function pilPoin(p, sufiks) { return '<span class="poin ' + kondisi(p) + '">' + esc(p) + (sufiks === false ? '' : ' Poin') + '</span>'; }
+function poinTenang(p) { return '<span class="poin-teks ' + kondisi(p) + '">' + esc(p) + '</span>'; }
 function lencana(teks, warna) { return '<span class="lencana l-' + (warna || 'abu') + '">' + esc(teks) + '</span>'; }
 function lencanaStatus(s) { return lencana(s, { Terkonfirmasi: 'biru', Usulan: 'abu', Ditolak: 'merah', Aktif: 'hijau', Pindah: 'kuning', Lulus: 'biru', Draf: 'abu', Diterbitkan: 'hijau', Teladan: 'hijau', Baik: 'hijau', Pembinaan: 'kuning', Peringatan: 'merah', Nonaktif: 'merah', Valid: 'biru', Bermasalah: 'merah' }[s] || 'abu'); }
+/* v1.7: penanda tenang — titik berwarna + teks, dipakai di tabel agar tidak penuh lencana */
+function jenisTenang(j) { return '<span class="tanda ' + (j === 'Kebaikan' ? 't-biru' : 't-merah') + '"><i></i>' + esc(j) + '</span>'; }
+function statusTenang(s) { return '<span class="tanda ' + ({ Terkonfirmasi: 't-redup', Usulan: 't-kuning', Ditolak: 't-merah', Aktif: 't-redup', Nonaktif: 't-merah', Pindah: 't-kuning', Lulus: 't-biru', Teladan: 't-hijau', Baik: 't-biru', Pembinaan: 't-kuning', Peringatan: 't-merah' }[s] || 't-redup') + '"><i></i>' + esc(s) + '</span>'; }
 function teksPoin(p) { p = Number(p); return '<span class="' + (p < 0 ? 'angka-min' : 'angka-plus') + '">' + bertanda(p) + '</span>'; }
 function kosong(judul, pesan, ik, tombol) { return '<div class="kosong">' + ikon(ik || 'task_alt') + '<h3>' + esc(judul) + '</h3><p>' + esc(pesan || '') + '</p>' + (tombol || '') + '</div>'; }
 function bacaBerkas(file) { return new Promise(function (ok, gagal) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = gagal; r.readAsDataURL(file); }); }
@@ -365,6 +369,12 @@ var Router = {
   }, 150),
   muatUlang: function () { var h = $('.isi-hal'); if (h) h.classList.add('redup'); return Router.tampilkan({ diam: true }); }
 };
+/* v1.7: baris tabel ber-data-href bisa diklik seluruhnya (tombol/tautan di dalamnya tetap bekerja sendiri) */
+document.addEventListener('click', function (e) {
+  var tr = e.target.closest && e.target.closest('tr[data-href]'); if (!tr) return;
+  if (e.target.closest('a,button,input,select,label,textarea') || (window.getSelection && String(getSelection()).length)) return;
+  location.hash = tr.getAttribute('data-href');
+});
 /* Delegasi peristiwa: data-aksi (klik), data-input, data-change → handler halaman aktif */
 ['click', 'input', 'change', 'submit'].forEach(function (ev) {
   document.addEventListener(ev, function (e) {
@@ -421,9 +431,9 @@ function grafikBatang(o) {
   var lebarB = Math.min(46, (W - 20) / n * 0.55), s = '<svg class="grafik" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.aria || 'Grafik batang') + '">';
   s += '<line class="sumbu" x1="0" x2="' + W + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '"/>';
   o.data.forEach(function (d, i) {
-    var cx = 10 + (i + 0.5) * (W - 20) / n, h = Math.max(4, (d.nilai / maks) * (H - pt - pb)), yy = H - pb - h, warna = i % 2 ? 'var(--primer-3)' : 'var(--primer)';
+    var cx = 10 + (i + 0.5) * (W - 20) / n, h = Math.max(4, (d.nilai / maks) * (H - pt - pb)), yy = H - pb - h, sorot = o.sorot === i, warna = sorot ? 'var(--kuning-isi)' : (o.warna || 'var(--primer)');   // v1.7: satu warna, sorot satu batang
     s += '<g><title>' + esc(d.label + ': ' + d.nilai) + '</title><rect x="' + (cx - lebarB / 2) + '" y="' + yy + '" width="' + lebarB + '" height="' + h + '" rx="6" fill="' + warna + '"/>';
-    if (o.nilaiAtas) s += '<text x="' + cx + '" y="' + (yy - 6) + '" text-anchor="middle" style="font-weight:600;fill:var(--teks-2)">' + esc(d.nilai) + '</text>';
+    if (o.nilaiAtas) s += '<text x="' + cx + '" y="' + (yy - 6) + '" text-anchor="middle" style="font-weight:' + (sorot ? 700 : 500) + ';fill:' + (sorot ? 'var(--teks)' : 'var(--redup)') + '">' + esc(d.nilai) + '</text>';
     s += '<text x="' + cx + '" y="' + (H - 9) + '" text-anchor="middle">' + esc(d.label) + '</text></g>';
   });
   return s + '</svg>';

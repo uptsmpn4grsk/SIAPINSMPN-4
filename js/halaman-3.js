@@ -20,7 +20,7 @@ Router.daftar('piket', {
       var proses = {}, antre = {}, waktuKirim = null;
       var cocok = function () { return (d.aturan || []).some(function (a) { return a.kode === st.kode; }); };
       if (!cocok()) st.kode = d.aturan.length === 1 ? d.aturan[0].kode : '';
-      ctx.el.innerHTML = '<div class="kepala"><div><h1>Mode Piket</h1><p>Catat cepat pelanggaran ringan saat piket (terlambat, seragam, atribut). Pilih pelanggaran sekali, lalu cukup ketuk nama siswa.</p></div>' +
+      ctx.el.innerHTML = '<div class="kepala"><div><h1>Mode Piket</h1><p>Pilih pelanggaran sekali, lalu ketuk nama siswa.</p></div>' +
         '<span class="lencana ' + (d.langsung ? 'l-hijau">Langsung Terkonfirmasi' : 'l-biru">Menjadi Usulan') + '</span></div>' +
         '<div class="grid g-piket"><section class="kartu">' +
         '<h2 class="piket-judul"><span class="nomor">1</span>Pilih pelanggaran</h2><div class="piket-aturan" id="pkAturan" role="radiogroup" aria-label="Pelanggaran piket"></div>' +
@@ -134,7 +134,7 @@ Router.daftar('rapor', {
       var d = h[0], ttd = h[1] || '', taNow = Sesi.boot.branding.tahunAjaran, y = Number(String(taNow).slice(0, 4));
       var sel = function (id, aksi, opsi, nilai, lbl) { return '<div class="field"><label for="' + id + '" style="font-weight:500;font-size:13px;color:var(--teks-2)">' + lbl + '</label><select class="inp" id="' + id + '" data-change="' + aksi + '">' + opsi.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(nilai) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>'; };
       var r = d.ringkas, per = r.predikat;
-      ctx.el.innerHTML = '<div class="kepala"><div><h1>Rapor Kedisiplinan Semester</h1><p>Poin awal & akhir semester, predikat, dan deskripsi otomatis setiap siswa. Siap dicetak sebagai lampiran rapor.</p></div>' +
+      ctx.el.innerHTML = '<div class="kepala"><div><h1>Rapor Kedisiplinan Semester</h1></div>' +
         '<div class="aksi-kepala"><button class="tbl garis" data-aksi="cetakRekap">' + ikon('print') + ' Rekap Kelas</button><button class="tbl" data-aksi="cetakSemua"' + (d.siswa.length ? '' : ' disabled') + '>' + ikon('print') + ' Cetak Rapor Semua Siswa</button></div></div>' +
         '<section class="kartu" style="padding:20px 24px;margin-bottom:20px"><div class="baris r-filter r-rapor">' +
         sel('rpKelas', 'kelas', opsiKelasRapor().map(function (k) { return [k, 'Kelas ' + k]; }), d.kelas, 'Kelas') +

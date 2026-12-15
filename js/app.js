@@ -80,8 +80,11 @@ var Shell = {
     var b = Sesi.boot, me = Sesi.me || {}; if (!b) return;
     this.ciut = true; try { this.ciut = localStorage.getItem('siapin_sisi_tetap') !== '1'; } catch (e) { }   // v1.5: bawaan ciut + buka saat disorot
     document.body.classList.add('app');
+    /* v1.7: menu dikelompokkan (Harian · Data siswa · Administrasi); urutan menu dari server tetap */
+    var GRUP_NAV = { dashboard: 'Harian', input: 'Harian', piket: 'Harian', konfirmasi: 'Harian', siswa: 'Data siswa', rekap: 'Data siswa', rapor: 'Data siswa', surat: 'Administrasi', unggah: 'Administrasi', pengaturan: 'Administrasi' }, grupLalu = '';
     var menu = b.menu.map(function (m) {
-      return '<a href="#/' + m.id + '" data-menu="' + m.id + '" title="' + esc(m.label) + '">' + ikon(m.ikon) + '<span class="lbl">' + esc(m.label) + '</span>' + (m.id === 'konfirmasi' ? '<span class="lencana-nav" data-badge="usulan" hidden></span>' : m.id === 'pengaturan' ? '<span class="lencana-nav" data-badge="pendaftar" title="Pendaftar menunggu persetujuan" hidden></span>' : '') + '</a>';
+      var g = GRUP_NAV[m.id] || 'Lainnya', kepala = g !== grupLalu ? '<div class="grup-nav' + (grupLalu ? '' : ' pertama') + '" role="presentation">' + esc(g) + '</div>' : ''; grupLalu = g;
+      return kepala + '<a href="#/' + m.id + '" data-menu="' + m.id + '" title="' + esc(m.label) + '">' + ikon(m.ikon) + '<span class="lbl">' + esc(m.label) + '</span>' + (m.id === 'konfirmasi' ? '<span class="lencana-nav" data-badge="usulan" hidden></span>' : m.id === 'pengaturan' ? '<span class="lencana-nav" data-badge="pendaftar" title="Pendaftar menunggu persetujuan" hidden></span>' : '') + '</a>';
     }).join('');
     var prioritas = ['dashboard', 'input', 'konfirmasi', 'siswa', 'rekap', 'surat', 'piket'], bawah = [];
     prioritas.forEach(function (id) { if (bawah.length < 4 && b.menu.some(function (m) { return m.id === id; })) bawah.push(b.menu.filter(function (m) { return m.id === id; })[0]); });
@@ -90,8 +93,8 @@ var Shell = {
       '<div class="shell' + (this.ciut ? ' ciut' : '') + '">' +
       '<aside class="sisi"><div class="merek"><div class="logo">' + Aset.img('logo', 'alt="Logo sekolah"') + '</div><div><b>SIAPIN</b><small>' + esc(namaSekolah()) + '</small></div></div>' +
       '<nav class="nav" aria-label="Menu utama">' + menu + '</nav>' +
-      '<button class="akun-sisi" data-aksi="menuAkun" title="' + esc(me.nama + ' · ' + me.peran) + '" aria-label="Menu akun ' + esc(me.nama) + '">' + avatar(me.nama, me.foto, 'kecil') + '<span class="lbl"><b>' + esc(me.nama) + '</b><small>' + esc(me.peran) + '</small></span></button>' +
-      '<button class="keluar" data-aksi="keluar">' + ikon('logout') + '<span>Keluar</span></button></aside>' +
+      '<div class="kaki-sisi"><button class="akun-sisi" data-aksi="menuAkun" title="' + esc(me.nama + ' · ' + me.peran) + '" aria-label="Menu akun ' + esc(me.nama) + '">' + avatar(me.nama, me.foto, 'kecil') + '<span class="lbl"><b>' + esc(me.nama) + '</b><small>' + esc(me.peran) + '</small></span></button>' +
+      '<button class="keluar" data-aksi="keluar" title="Keluar" aria-label="Keluar">' + ikon('logout') + '<span>Keluar</span></button></div></aside>' +
       '<div class="utama"><div class="kolom"><header class="atas">' +
       '<button class="ikon-tbl tombol-ciut" data-aksi="ciut" title="' + (this.ciut ? 'Kunci menu tetap terbuka' : 'Ciutkan menu (terbuka saat disorot)') + '" aria-label="' + (this.ciut ? 'Kunci menu tetap terbuka' : 'Ciutkan menu') + '">' + ikon('menu_open') + '</button>' +
       '<div class="judul-hp"><b id="judulHp">SIAPIN</b><small>' + esc(namaSekolah()) + '</small></div>' +
@@ -227,8 +230,8 @@ var Layar = {
   kartu: function (isi) {
     var c = this.cfg || {}, foto = !Aset.tanpa('gedung');
     $('#app').innerHTML = '<main class="layar' + (foto ? ' berfoto' : '') + '">' +
-      (foto ? '<aside class="layar-foto" aria-hidden="true" style="' + (typeof latarGedung === 'function' ? latarGedung(c) : '') + '">' + Aset.img('gedung', 'alt="" class="foto-gedung"') +
-        '<div class="layar-cap"><b>' + esc(c.namaSekolah || 'UPT SMP Negeri 4 Gresik') + '</b><span>Catatan kedisiplinan dan kebaikan siswa</span></div></aside>' : '') +
+      (foto ? '<aside class="layar-foto" aria-hidden="true" style="' + (typeof latarGedung === 'function' ? latarGedung(c) : '') + '">' + Aset.img('gedung', 'alt="" class="foto-latar"') + Aset.img('gedung', 'alt="" class="foto-gedung"') +
+        '<div class="layar-cap"><span class="layar-logo">' + Aset.img('logo', 'alt=""') + '</span><b>' + esc(c.namaSekolah || 'UPT SMP Negeri 4 Gresik') + '</b><span>Catatan kedisiplinan dan kebaikan siswa</span></div></aside>' : '') +
       '<div class="kartu-layar">' + isi + '</div></main>';
   },
   kepala: function () {
@@ -246,11 +249,10 @@ var Layar = {
         (adaGoogle ? '<div class="tombol-google" id="gBtn"><div class="rangka" style="height:52px;width:100%;border-radius:12px"></div></div><div class="atau">atau</div>' : '') +
         '<button class="tbl garis-biru penuh" data-aksi="tampilSandi" id="tSandi"' + (adaGoogle ? '' : ' hidden') + '>' + ikon('key') + ' Masuk dengan email/username & kata sandi</button>' +
         '<form id="fLogin" data-submit="masukSandi"' + (adaGoogle ? ' hidden' : '') + '>' +
-        (adaGoogle ? '' : '<p class="bantu" style="text-align:center">Login Google belum diaktifkan. Masuk dengan email & kata sandi dari Admin.</p>') +
         '<div class="field"><label for="lEmail">Email atau username</label><input class="inp" id="lEmail" type="text" inputmode="email" autocapitalize="none" spellcheck="false" autocomplete="username" required placeholder="nama@sekolah.sch.id"></div>' +
         '<div class="field"><label for="lSandi">Kata sandi</label><input class="inp" id="lSandi" type="password" autocomplete="current-password" required></div>' +
         '<button class="tbl penuh tbl-google" type="submit">Masuk</button></form>' +
-        (c.daftar ? '<p class="ajak-daftar">Belum punya akun? <a href="#/daftar">Daftar di sini</a></p>' : '') + self.kaki());
+        (c.daftar !== false ? '<p class="ajak-daftar">Belum punya akun? <a href="#/daftar">Daftar di sini</a></p>' : '') + self.kaki());   // v1.7: langsung tampil saat pertama dibuka (bawaan pendaftaran Ya)
       if (adaGoogle) self.pasangGoogle(c.googleClientId);
     };
     gambar();

@@ -31,7 +31,8 @@ Router.daftar('dashboard', {
       var aktifIdx = Number(d.bulan.slice(5, 7)) - 1;
       var pilBulan = function (aksi) { return '<span class="pil-pilih"><select data-change="' + aksi + '" aria-label="Pilih bulan">' + d.pilihanBulan.map(function (o) { return '<option value="' + o.kunci + '"' + (o.kunci === d.bulan ? ' selected' : '') + '>' + o.label + '</option>'; }).join('') + '</select></span>'; };
       var teks = iz.konfirmasi
-        ? 'Terdapat ' + k.usulan + ' catatan usulan yang menunggu konfirmasi serta ' + k.bawahBatas + ' siswa yang perlu perhatian khusus.'
+        ? (k.usulan || k.bawahBatas ? 'Terdapat ' + k.usulan + ' catatan usulan yang menunggu konfirmasi serta ' + k.bawahBatas + ' siswa yang perlu perhatian khusus.'
+          : 'Tidak ada catatan yang menunggu konfirmasi, dan semua siswa masih di atas batas poin.')
         : me.peran === 'Guru Mapel' ? 'Anda memiliki ' + k.usulan + ' catatan usulan yang menunggu konfirmasi petugas. Catat pelanggaran maupun kebaikan siswa dengan cepat dari menu Input Catatan.'
           : 'Di kelas Anda ada ' + k.bawahBatas + ' siswa yang perlu perhatian khusus dan ' + k.usulan + ' catatan menunggu konfirmasi.';
       var tujuan = Sesi.boleh('surat') ? '#/surat' : '#/input';
@@ -48,7 +49,7 @@ Router.daftar('dashboard', {
         '<section class="kartu jarak"><div class="kartu-kepala"><h2>Catatan Terbaru</h2>' + pilBulan('bulanDash') + '</div>' +
         (d.terbaru.length ? '<div class="tabel-bungkus"><table class="tabel"><thead><tr><th>Siswa</th><th>Kelas</th><th>Aturan</th><th>Poin</th><th>Tanggal</th><th class="kanan">Status</th></tr></thead><tbody>' +
           d.terbaru.map(function (c) {
-            return '<tr><td><a class="siswa-sel" href="#/siswa/' + encodeURIComponent(c.nis) + '" style="color:inherit">' + avatar(c.nama, c.foto, c.poin < 0 ? '' : 'a') + '<b>' + esc(c.nama) + '</b></a></td><td>' + esc(c.kelas) + '</td><td>' + esc(c.aturan) + '</td><td>' + teksPoin(c.poin) + '</td><td class="redup">' + fmtTglPendek(c.tanggal) + '</td><td class="kanan">' + lencanaStatus(c.status) + '</td></tr>';
+            return '<tr class="baris-klik" data-href="#/siswa/' + encodeURIComponent(c.nis) + '"><td><a class="siswa-sel" href="#/siswa/' + encodeURIComponent(c.nis) + '" style="color:inherit">' + avatar(c.nama, c.foto, c.poin < 0 ? '' : 'a') + '<b>' + esc(c.nama) + '</b></a></td><td>' + esc(c.kelas) + '</td><td>' + esc(c.aturan) + '</td><td>' + teksPoin(c.poin) + '</td><td class="redup">' + fmtTglPendek(c.tanggal) + '</td><td class="kanan">' + statusTenang(c.status) + '</td></tr>';
           }).join('') + '</tbody></table></div>'
           : kosong('Belum ada catatan bulan ini', 'Catatan pelanggaran dan kebaikan bulan terpilih akan muncul di sini.', 'edit_note', '<a class="tbl jarak" href="#/input">' + ikon('add') + ' Input Catatan</a>')) + '</section>';
 
@@ -79,12 +80,12 @@ Router.daftar('input', {
       var peta = {}; siswa.forEach(function (s) { peta[s.nis] = s; });
       st.nis = st.nis.filter(function (n) { return peta[n]; });
       var langsung = iz.langsungKonfirmasi;
-      ctx.el.innerHTML = '<section class="kartu" style="max-width:980px"><div class="kartu-kepala"><div><h2 style="font-size:24px">Input Catatan Baru</h2><p>Catat pelanggaran atau kebaikan siswa' + (langsung ? '. Catatan Anda langsung terkonfirmasi.' : ' untuk diajukan ke petugas.') + '</p></div>' +
+      ctx.el.innerHTML = '<section class="kartu" style="max-width:980px"><div class="kartu-kepala"><div class="judul-input"><h2 style="font-size:22px">Input Catatan Baru</h2></div>' +
         (langsung ? '<span class="lencana l-hijau" id="lblStatus">Langsung Terkonfirmasi</span>' : '<span class="lencana l-biru">Usulan Catatan</span>') + '</div>' +
         '<form class="form" data-submit="simpan" id="fCatatan" novalidate>' +
         '<div class="field"><label for="cariSiswa">Siswa <span class="wajib">*</span> <span class="opsi">(boleh lebih dari satu)</span></label>' +
         '<div class="combo" id="comboSiswa"><input class="inp" id="cariSiswa" placeholder="Ketik nama, NIS, atau kelas…" autocomplete="off" data-input="cariSiswa" aria-autocomplete="list"><div class="pilihan" id="opsiSiswa" hidden></div></div>' +
-        '<div class="terpilih" id="siswaTerpilih"></div><div class="pesan-salah" id="eNis" hidden></div></div>' +
+        '<div class="terpilih" id="siswaTerpilih"></div><div class="pesan-salah" id="eNis" hidden></div><div id="ringkasSiswa"></div></div>' +
         '<div class="field"><span class="label">Jenis Catatan</span><div><div class="segmen" role="tablist"><button type="button" data-aksi="jenis" data-j="Pelanggaran" class="merah ' + (st.jenis === 'Pelanggaran' ? 'aktif' : '') + '">Pelanggaran</button><button type="button" data-aksi="jenis" data-j="Kebaikan" class="hijau ' + (st.jenis === 'Kebaikan' ? 'aktif' : '') + '">Kebaikan</button></div></div></div>' +
         '<div class="baris r-poin"><div class="field"><label for="cariAturan">Pilih dari Katalog Master Aturan <span class="wajib">*</span></label><div class="combo"><input class="inp" id="cariAturan" placeholder="Cari aturan…" autocomplete="off" data-input="cariAturan"><div class="pilihan" id="opsiAturan" hidden></div></div><div class="pesan-salah" id="eKode" hidden></div></div>' +
         '<div class="field"><span class="label">Poin Otomatis</span><div class="poin-otomatis" id="poinOto">—</div></div></div>' +
@@ -98,18 +99,16 @@ Router.daftar('input', {
         $('#siswaTerpilih').innerHTML = st.nis.map(function (n) { var s = peta[n]; return '<span>' + esc(s.nama) + ' · ' + esc(s.kelas) + '<button type="button" data-aksi="hapusSiswa" data-nis="' + esc(n) + '" aria-label="Hapus ' + esc(s.nama) + '">' + ikon('close', 'k') + '</button></span>'; }).join('');
         gambarPanel();
       }
-      function gambarPanel() {
-        var p = $('#panel'); if (!p) return;
-        if (!st.nis.length) { p.innerHTML = '<div class="kosong" style="padding-top:80px">' + ikon('person') + '<h3>Belum ada siswa dipilih</h3><p>Ringkasan poin dan 3 catatan terakhir siswa akan tampil di sini.</p></div>'; return; }
-        var s = peta[st.nis[0]];
-        var atas = '<div class="profil" style="border:0;padding-bottom:10px">' + avatar(s.nama, s.foto, 'besar', s.poin) + '<h2>' + esc(s.nama) + '</h2><div class="peran">Kelas ' + esc(s.kelas) + ' • NIS ' + esc(s.nis) + '</div>' + (st.nis.length > 1 ? '<span class="lencana l-biru" style="margin-top:6px">+' + (st.nis.length - 1) + ' siswa lain</span>' : '') + '</div>';
-        var awal = (Sesi.boot.batas || {}).awal || 100, persen = Math.max(0, Math.min(100, Math.round(s.poin / awal * 100)));
-        var kartuPoin = '<div class="kartu-panel" style="display:flex;align-items:center;gap:16px"><div style="flex:1"><small class="redup" style="letter-spacing:.04em">Poin Saat Ini</small><div style="font-size:32px;font-weight:600;color:var(--primer-teks);line-height:1.3">' + s.poin + ' Poin</div><small class="redup" style="letter-spacing:.04em">dari ' + awal + ' Poin Awal</small></div>' + donat({ segmen: [{ nilai: persen, warna: 'var(--primer)' }, { nilai: 100 - persen, warna: 'transparent' }], tengah: persen + '%', ukuran: 92, tebal: 9, besarTeks: 16 }) + '</div>';
-        p.innerHTML = atas + kartuPoin + '<h3 style="font-size:17px;font-weight:600;margin:26px 0 14px;letter-spacing:.02em">3 Catatan Terakhir</h3><div id="catTerakhir"><div class="rangka" style="height:70px"></div></div>';
+      function gambarPanel() {   // v1.7: ringkasan siswa terpilih tampil di bawah kolom siswa (tanpa panel kanan)
+        var p = $('#ringkasSiswa'); if (!p) return;
+        if (!st.nis.length) { p.innerHTML = ''; return; }
+        var s = peta[st.nis[0]], awal = (Sesi.boot.batas || {}).awal || 100;
+        p.innerHTML = '<div class="ringkas-siswa"><div class="rs-atas">' + avatar(s.nama, s.foto, 'kecil', s.poin) + '<div class="rs-nama"><b>' + esc(s.nama) + '</b><small>Kelas ' + esc(s.kelas) + ' · NIS ' + esc(s.nis) + (st.nis.length > 1 ? ' · +' + (st.nis.length - 1) + ' siswa lain' : '') + '</small></div>' +
+          '<div class="rs-poin">' + poinTenang(s.poin) + '<small>/ ' + awal + ' poin</small></div></div><div class="rs-catatan" id="catTerakhir"><div class="rangka" style="height:44px"></div></div></div>';
         Q('siswa.detail', { nis: s.nis }).then(function (dt) {
           var el = $('#catTerakhir'); if (!el || st.nis[0] !== s.nis) return;
           var c = dt.catatan.filter(function (x) { return x.status !== 'Ditolak'; }).slice(0, 3);
-          el.innerHTML = c.length ? c.map(function (x) { return '<div class="catatan-mini"><div style="min-width:0"><b title="' + esc(x.aturan) + '">' + esc(x.aturan) + '</b><small>' + fmtTgl(x.tanggal) + (x.status === 'Usulan' ? ' · usulan' : '') + '</small></div><span class="lencana ' + (x.poin < 0 ? 'l-merah' : 'l-hijau') + '">' + bertanda(x.poin) + '</span></div>'; }).join('') : '<p class="redup">Belum ada catatan.</p>';
+          el.innerHTML = c.length ? '<small class="redup">Catatan terakhir</small>' + c.map(function (x) { return '<div class="rs-baris"><span title="' + esc(x.aturan) + '">' + esc(x.aturan) + '</span><small>' + fmtTglPendek(x.tanggal) + (x.status === 'Usulan' ? ' · usulan' : '') + '</small>' + teksPoin(x.poin) + '</div>'; }).join('') : '<small class="redup">Belum ada catatan.</small>';
         }).catch(function () { });
       }
       function gambarAturan() {
@@ -190,7 +189,6 @@ Router.daftar('input', {
           });
         });
       });
-      ctx.panel('<div></div>');
     });
   }
 });
@@ -212,27 +210,27 @@ Router.daftar('konfirmasi', {
       var usulan = st.tab === 'Usulan', jmlUsulan = (Sesi.boot.badge || {}).usulan;
       var tab = function (t, lbl) { return '<button data-aksi="tab" data-t="' + t + '" class="' + (st.tab === t ? 'aktif' : '') + '">' + lbl + '</button>'; };
       var aksiBaris = function (c) {
-        if (usulan && iz.konfirmasi) return '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="tbl kecil hijau pill" data-aksi="setujui" data-id="' + c.id + '">Setujui</button><button class="tbl kecil merah-garis pill" data-aksi="tolak" data-id="' + c.id + '">Tolak</button></div>';
+        if (usulan && iz.konfirmasi) return '<div class="aksi-baris"><button class="aksi-ikon setuju" data-aksi="setujui" data-id="' + c.id + '" title="Setujui" aria-label="Setujui catatan ' + esc(c.nama) + '">' + ikon('check', 'k') + '<span>Setujui</span></button><button class="aksi-ikon tolak" data-aksi="tolak" data-id="' + c.id + '" title="Tolak" aria-label="Tolak catatan ' + esc(c.nama) + '">' + ikon('close', 'k') + '<span>Tolak</span></button></div>';
         if (c.status === 'Ditolak') return '<small class="redup" title="' + esc(c.alasan) + '">' + esc(c.alasan || '-') + '</small>';
         return iz.konfirmasi ? '<button class="ikon-tbl" data-aksi="menuCatatan" data-id="' + c.id + '" aria-label="Aksi catatan">' + ikon('more_horiz') + '</button>' : '';
       };
-      var bukti = function (c) { return c.bukti ? '<button class="tbl mini lembut" data-aksi="bukti" data-id="' + c.id + '">' + ikon('image', 'k') + ' Lihat</button>' : '<span class="redup">—</span>'; };
+      var bukti = function (c) { return c.bukti ? '<button class="tautan-kecil" data-aksi="bukti" data-id="' + c.id + '">' + ikon('image', 'k') + ' Lihat</button>' : '<span class="redup">—</span>'; };
       var semuaDipilih = usulan && items.length && items.every(function (x) { return st.pilih[x.id]; });
-      ctx.el.innerHTML = '<div class="kepala"><div><h1>Konfirmasi Catatan</h1><p>Tinjau dan verifikasi usulan catatan pelanggaran maupun prestasi siswa sebelum masuk ke rekap poin.</p></div>' +
+      ctx.el.innerHTML = '<div class="kepala"><div><h1>Konfirmasi Catatan</h1></div>' +
         '<div class="tab-grup" role="tablist">' + tab('Usulan', 'Usulan' + (jmlUsulan ? ' (' + jmlUsulan + ')' : '')) + tab('Terkonfirmasi', 'Terkonfirmasi') + tab('Ditolak', 'Ditolak') + '</div></div>' +
-        '<section class="kartu"><div class="kartu-kepala"><h2>' + (usulan ? 'Daftar Usulan Catatan Siswa' : st.tab === 'Ditolak' ? 'Catatan Ditolak' : 'Catatan Terkonfirmasi') + '</h2><div class="kanan"><span class="redup">Urutkan:</span><span class="pil-pilih"><select data-change="urut" aria-label="Urutkan">' +
+        '<section class="kartu"><div class="kartu-kepala"><h2>' + (usulan ? 'Usulan Catatan' : st.tab === 'Ditolak' ? 'Catatan Ditolak' : 'Catatan Terkonfirmasi') + '</h2><div class="kanan"><span class="redup">Urutkan:</span><span class="pil-pilih"><select data-change="urut" aria-label="Urutkan">' +
         [['baru', 'Terbaru'], ['lama', 'Terlama'], ['poin', 'Poin terberat'], ['kelas', 'Kelas']].map(function (o) { return '<option value="' + o[0] + '"' + (st.urut === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></span></div></div>' +
         (items.length ? '<div class="tabel-bungkus tabel-hp-kartu"><table class="tabel"><thead><tr>' + (usulan && iz.konfirmasi ? '<th style="width:44px"><input type="checkbox" data-change="pilihSemua" aria-label="Pilih semua"' + (semuaDipilih ? ' checked' : '') + '></th>' : '') +
           '<th>Siswa</th><th>Aturan</th><th>Poin</th><th>Pencatat</th><th>Tanggal</th><th>Bukti</th><th class="kanan">' + (st.tab === 'Ditolak' ? 'Alasan' : 'Aksi') + '</th></tr></thead><tbody>' +
           items.map(function (c) {
             return '<tr data-baris="' + c.id + '" class="' + (st.pilih[c.id] ? 'dipilih' : '') + '">' + (usulan && iz.konfirmasi ? '<td><input type="checkbox" data-change="pilih" data-id="' + c.id + '"' + (st.pilih[c.id] ? ' checked' : '') + ' aria-label="Pilih"></td>' : '') +
               '<td><a class="siswa-sel" style="color:inherit" href="#/siswa/' + encodeURIComponent(c.nis) + '">' + avatar(c.nama, c.foto) + '<div><b>' + esc(c.nama) + '</b><small>Kelas ' + esc(c.kelas) + '</small></div></a></td>' +
-              '<td style="max-width:260px">' + esc(c.aturan) + (c.ket ? '<br><small class="redup">' + esc(c.ket) + '</small>' : '') + '</td><td><span class="lencana ' + (c.poin < 0 ? 'l-merah' : 'l-hijau') + '">' + bertanda(c.poin) + ' Poin</span></td>' +
+              '<td style="max-width:260px">' + esc(c.aturan) + (c.ket ? '<br><small class="redup">' + esc(c.ket) + '</small>' : '') + '</td><td style="white-space:nowrap">' + teksPoin(c.poin) + '</td>' +
               '<td>' + esc(c.pencatat) + infoKonf(c) + '</td><td style="white-space:nowrap">' + fmtTgl(c.tanggal) + '</td><td>' + bukti(c) + '</td><td class="kanan">' + aksiBaris(c) + '</td></tr>';
           }).join('') + '</tbody></table></div>' +
           '<div class="daftar-kartu">' + items.map(function (c) {
             return '<div class="kartu-siswa" data-baris="' + c.id + '"><div class="atas-k">' + (usulan && iz.konfirmasi ? '<input type="checkbox" data-change="pilih" data-id="' + c.id + '"' + (st.pilih[c.id] ? ' checked' : '') + ' style="width:22px;height:22px;margin-top:12px;accent-color:var(--primer)" aria-label="Pilih">' : '') + avatar(c.nama, c.foto) +
-              '<div style="flex:1;min-width:0"><b>' + esc(c.nama) + '</b><small>Kelas ' + esc(c.kelas) + ' · ' + fmtTgl(c.tanggal) + '</small><small style="color:var(--teks)">' + esc(c.aturan) + '</small><small>oleh ' + esc(c.pencatat) + '</small>' + infoKonf(c) + '</div><span class="lencana ' + (c.poin < 0 ? 'l-merah' : 'l-hijau') + '">' + bertanda(c.poin) + '</span></div>' +
+              '<div style="flex:1;min-width:0"><b>' + esc(c.nama) + '</b><small>Kelas ' + esc(c.kelas) + ' · ' + fmtTgl(c.tanggal) + '</small><small style="color:var(--teks)">' + esc(c.aturan) + '</small><small>oleh ' + esc(c.pencatat) + '</small>' + infoKonf(c) + '</div><b style="white-space:nowrap">' + teksPoin(c.poin) + '</b></div>' +
               '<div class="bawah-k">' + bukti(c) + aksiBaris(c) + '</div></div>';
           }).join('') + '</div>' + (d.total > items.length ? '<p class="redup" style="margin-top:14px">Menampilkan ' + items.length + ' dari ' + d.total + ' catatan.</p>' : '')
           : kosong(usulan ? 'Semua usulan sudah diproses' : 'Belum ada catatan', usulan ? 'Tidak ada catatan yang menunggu konfirmasi saat ini.' : '', usulan ? 'task_alt' : 'list_alt')) + '</section>' +
@@ -313,7 +311,7 @@ Router.daftar('siswa', {
       var kelasAda = {}; daftar.forEach(function (s) { kelasAda[s.kelas] = 1; });
       var kelas = Object.keys(kelasAda).sort(function (a, b) { return (parseInt(a) || 0) - (parseInt(b) || 0) || a.localeCompare(b); });
       var chip = function (aksi, v, lbl, aktif) { return '<button class="chip' + (aktif ? ' aktif' : '') + '" data-aksi="' + aksi + '" data-v="' + esc(v) + '">' + esc(lbl) + '</button>'; };
-      ctx.el.innerHTML = '<div class="kepala"><div><h1>Data Siswa</h1><p class="hp-sembunyi">Kelola direktori siswa, pantau poin kedisiplinan, dan status akademik ' + esc(namaSekolah()) + '.</p></div>' +
+      ctx.el.innerHTML = '<div class="kepala"><div><h1>Data Siswa</h1></div>' +
         (iz.tambahSiswa ? '<button class="tbl" data-aksi="tambah">' + ikon('person_add') + ' Tambah Siswa</button>' : '') + '</div>' +
         '<div class="filter-bar"><div class="chips gulir-x"><span class="lbl">Kelas:</span>' + chip('fKelas', '', 'Semua', !st.kelas) + kelas.map(function (k) { return chip('fKelas', k, k, st.kelas === k); }).join('') + '</div><span class="pemisah"></span>' +
         '<div class="chips gulir-x"><span class="lbl">Status:</span>' + chip('fStatus', '', 'Semua', !st.status) + ['Aktif', 'Pindah', 'Lulus'].map(function (s) { return chip('fStatus', s, s, st.status === s); }).join('') + chip('fPerhatian', '1', 'Perlu perhatian', st.perhatian) + '</div></div>' +
@@ -325,9 +323,10 @@ Router.daftar('siswa', {
         });
         var tampil = hasil.slice(0, st.tampil);
         $('#infoJumlah').textContent = 'Menampilkan ' + angka(tampil.length) + (hasil.length > tampil.length ? ' dari ' + angka(hasil.length) : '') + ' siswa';
-        $('#isiDaftar').innerHTML = hasil.length ? '<div class="tabel-bungkus tabel-hp-kartu"><table class="tabel"><thead><tr><th>Nama Lengkap</th><th>NIS</th><th>Kelas</th><th>Angkatan</th><th>Poin Saat Ini</th><th>Status</th><th class="kanan">Aksi</th></tr></thead><tbody>' +
-          tampil.map(function (s) { return '<tr><td><div class="siswa-sel">' + avatar(s.nama, s.foto, '', s.poin) + '<b>' + esc(s.nama) + '</b></div></td><td>' + esc(s.nis) + '</td><td>' + esc(s.kelas) + '</td><td>' + esc(s.angkatan) + '</td><td>' + pilPoin(s.poin) + '</td><td>' + lencanaStatus(s.status) + '</td><td class="kanan"><a class="tautan-detail" href="#/siswa/' + encodeURIComponent(s.nis) + '">Lihat Detail ' + ikon('arrow_forward', 'k') + '</a></td></tr>'; }).join('') + '</tbody></table></div>' +
-          '<div class="daftar-kartu">' + tampil.map(function (s) { var k = kondisi(s.poin); return '<a class="kartu-siswa" style="display:block;color:inherit" href="#/siswa/' + encodeURIComponent(s.nis) + '"><div class="atas-k">' + avatar(s.nama, s.foto, '', s.poin) + '<div style="min-width:0"><b>' + esc(s.nama) + '</b><small>NIS: ' + esc(s.nis) + '</small><small>Kelas ' + esc(s.kelas) + ' • Angkatan ' + esc(s.angkatan) + '</small></div>' + lencanaStatus(s.status) + '</div><div class="bawah-k"><span class="poin ' + k + '" style="min-width:0"><span class="titik-st" style="background:currentColor;margin-right:8px"></span>' + s.poin + ' Poin</span><span style="color:var(--primer-teks);font-weight:600;letter-spacing:.03em">Lihat Detail →</span></div></a>'; }).join('') + '</div>' +
+        var kolomStatus = st.status !== 'Aktif';   // v1.7: status hanya tampil bila daftar memuat siswa tidak aktif
+        $('#isiDaftar').innerHTML = hasil.length ? '<div class="tabel-bungkus tabel-hp-kartu"><table class="tabel"><thead><tr><th>Nama Lengkap</th><th>NIS</th><th>Kelas</th><th>Angkatan</th><th>Poin</th>' + (kolomStatus ? '<th>Status</th>' : '') + '<th class="kanan"><span class="sr">Buka</span></th></tr></thead><tbody>' +
+          tampil.map(function (s) { var href = '#/siswa/' + encodeURIComponent(s.nis); return '<tr class="baris-klik" data-href="' + href + '"><td><div class="siswa-sel">' + avatar(s.nama, s.foto, '', s.poin) + '<b>' + esc(s.nama) + '</b></div></td><td class="redup">' + esc(s.nis) + '</td><td>' + esc(s.kelas) + '</td><td class="redup">' + esc(s.angkatan) + '</td><td>' + poinTenang(s.poin) + '</td>' + (kolomStatus ? '<td>' + (s.status === 'Aktif' ? '<span class="redup">Aktif</span>' : statusTenang(s.status)) + '</td>' : '') + '<td class="kanan"><a class="tautan-detail" href="' + href + '" aria-label="Lihat detail ' + esc(s.nama) + '">' + ikon('chevron_right') + '</a></td></tr>'; }).join('') + '</tbody></table></div>' +
+          '<div class="daftar-kartu">' + tampil.map(function (s) { return '<a class="kartu-siswa baris-siswa" href="#/siswa/' + encodeURIComponent(s.nis) + '">' + avatar(s.nama, s.foto, '', s.poin) + '<div class="isi-bs"><b>' + esc(s.nama) + '</b><small>Kelas ' + esc(s.kelas) + ' · NIS ' + esc(s.nis) + (s.status !== 'Aktif' ? ' · ' + esc(s.status) : '') + '</small></div><span class="poin-bs">' + poinTenang(s.poin) + '<small>poin</small></span>' + ikon('chevron_right', 'k') + '</a>'; }).join('') + '</div>' +
           (hasil.length > tampil.length ? '<div class="lebih"><button class="tbl lembut" data-aksi="lebih">Tampilkan lebih banyak</button></div>' : '')
           : kosong(daftar.length ? 'Tidak ada siswa yang cocok' : 'Belum ada data siswa', daftar.length ? 'Ubah filter atau kata kunci pencarian.' : 'Impor data siswa dari Excel lewat menu Unggah Berkas.', 'groups', !daftar.length && iz.unggah ? '<a class="tbl jarak" href="#/unggah">' + ikon('upload_file') + ' Unggah Data Siswa</a>' : '');
       }
@@ -364,7 +363,7 @@ function formSiswa(s) {
 
 /* =========================== DETAIL SISWA =========================== */
 Router.daftar('detail', {
-  judul: 'Detail Siswa', kerangka: Rangka.dashboard,
+  judul: 'Detail Siswa', kerangka: Rangka.umum,
   muat: function (q) { return q && q.nis ? [['siswa.detail', { nis: q.nis }]] : []; },
   render: function (ctx) {
     var st = ctx.hst(); st.jenis = st.jenis || '';
@@ -377,29 +376,35 @@ Router.daftar('detail', {
       var aktif = titik.findIndex(function (t) { return t.aktif; });
       var catatan = d.catatan.filter(function (c) { return !st.jenis || c.jenis === st.jenis; });
       var bolehUbah = function (c) { return iz.konfirmasi || (c.pencatat_email === me.email && c.status === 'Usulan'); };
-      ctx.el.innerHTML = '<div class="kepala" style="align-items:center"><a class="kembali" href="#/siswa">← Kembali ke Data Siswa</a><span class="redup" style="font-size:15px;letter-spacing:.02em">Tahun Ajaran ' + esc(Sesi.boot.branding.tahunAjaran) + '</span></div>' +
-        '<section class="kartu"><div class="kartu-kepala"><div><h2 style="font-size:24px">Grafik Riwayat Poin (Kelas 7 – Kelas 9)</h2><p style="font-size:15px">Perkembangan akumulasi poin kedisiplinan siswa per semester</p></div><span class="lencana l-biru" style="height:36px;padding:0 16px;font-size:14px"><span class="titik-st" style="background:var(--primer);margin-right:4px"></span>Poin Aktif</span></div>' +
-        grafikGaris({ label: titik.map(function (t) { return innerWidth < 768 ? t.label.replace(/Kls (\d) \(Smt (\d)\)/, '$1·S$2') : t.label; }), seri: [{ data: titik.map(function (t) { return t.poin; }), titik: true }], aktif: aktif, sumbuY: true, labelTitik: true, yMin: yMin, yMaks: yMaks, langkahY: 20, tinggi: innerWidth < 768 ? 280 : 300, lebar: innerWidth < 768 ? 420 : 760, aria: 'Riwayat poin per semester' }) + '</section>' +
-        '<section class="kartu"><div class="kartu-kepala"><div><h2 style="font-size:22px">Riwayat Catatan Siswa</h2><p style="font-size:15px">Daftar lengkap catatan pelanggaran dan kebaikan siswa</p></div><div class="kanan"><span class="pil-pilih"><select data-change="fJenis" aria-label="Filter jenis"><option value="">Semua</option><option value="Pelanggaran"' + (st.jenis === 'Pelanggaran' ? ' selected' : '') + '>Pelanggaran</option><option value="Kebaikan"' + (st.jenis === 'Kebaikan' ? ' selected' : '') + '>Kebaikan</option></select></span>' +
-        (s.status === 'Aktif' ? '<a class="tbl kecil pill" href="#/input?nis=' + encodeURIComponent(s.nis) + '">+ Tambah Catatan</a>' : '') + '</div></div>' +
+      var persen = Math.max(0, Math.min(100, Math.round(s.poin / awal * 100))), warnaPoin = s.kondisi === 'aman' ? 'var(--primer)' : s.kondisi === 'perhatian' ? '#E59E0B' : '#DC2626';
+      /* v1.7: identitas & poin siswa di kepala halaman (tanpa panel kanan) */
+      ctx.el.innerHTML = '<a class="kembali" href="#/siswa">' + ikon('arrow_back', 'k') + ' Data Siswa</a>' +
+        '<section class="kartu profil-siswa"><div class="ps-id">' + avatar(s.nama, s.foto, 'besar', s.poin) + '<div class="ps-nama"><h1>' + esc(s.nama) + '</h1>' +
+        '<p>Kelas ' + esc(s.kelas) + ' · NIS ' + esc(s.nis) + (d.wali ? ' · Wali kelas ' + esc(d.wali.nama) : '') + '</p>' +
+        (s.status !== 'Aktif' ? '<div class="ps-status">' + statusTenang(s.status) + '</div>' : '') + (s.keterangan ? '<p class="bantu">' + esc(s.keterangan) + '</p>' : '') + '</div></div>' +
+        '<div class="ps-poin"><div class="ps-angka"><b style="color:' + warnaPoin + '">' + s.poin + '</b><span>/ ' + awal + ' poin</span></div>' +
+        '<div class="progres" title="Poin saat ini dibanding poin awal"><i style="width:' + persen + '%;background:' + warnaPoin + '"></i></div>' +
+        '<div class="ps-rinci"><span>Kebaikan <b class="angka-plus">' + bertanda(d.ringkas.kebaikan) + '</b></span><span>Pelanggaran <b class="angka-min">' + d.ringkas.pelanggaran + '</b></span></div></div>' +
+        '<div class="ps-aksi">' + (s.status === 'Aktif' ? '<a class="tbl kecil" href="#/input?nis=' + encodeURIComponent(s.nis) + '">' + ikon('add', 'k') + ' Tambah Catatan</a>' : '') +
+        (s.hp_ortu ? '<a class="tbl kecil garis" target="_blank" rel="noopener" href="' + waLink(s.hp_ortu, 'Assalamualaikum Bapak/Ibu ' + (s.nama_ortu || 'Orang Tua/Wali') + ' dari ' + s.nama + ' (kelas ' + s.kelas + '). Kami dari ' + namaSekolah() + ' ingin menyampaikan informasi perkembangan kedisiplinan ananda.') + '">' + ikon('chat', 'k') + ' WhatsApp Orang Tua</a>' : '') +
+        '<button class="tbl kecil garis" data-aksi="cetak">' + ikon('print', 'k') + ' Cetak Rekam Jejak</button>' +
+        (iz.ubahSiswa || iz.admin ? '<button class="tbl kecil garis tbl-ikon" data-aksi="menuSiswa" aria-label="Aksi lain untuk ' + esc(s.nama) + '" title="Aksi lain">' + ikon('more_horiz', 'k') + '</button>' : '') +
+        (iz.ubahSiswa ? '<input type="file" accept="image/*" id="inFoto" data-change="foto" hidden>' : '') + '</div></section>' +
+        '<section class="kartu"><div class="kartu-kepala"><h2>Riwayat Poin</h2><span class="redup">Kelas 7 – 9, per semester</span></div>' +
+        grafikGaris({ label: titik.map(function (t) { return innerWidth < 768 ? t.label.replace(/Kls (\d) \(Smt (\d)\)/, '$1·S$2') : t.label; }), seri: [{ data: titik.map(function (t) { return t.poin; }), titik: true }], aktif: aktif, sumbuY: true, labelTitik: true, yMin: yMin, yMaks: yMaks, langkahY: 20, tinggi: innerWidth < 768 ? 280 : 270, lebar: innerWidth < 768 ? 420 : 940, aria: 'Riwayat poin per semester' }) + '</section>' +
+        '<section class="kartu"><div class="kartu-kepala"><h2>Riwayat Catatan</h2><div class="kanan"><span class="pil-pilih"><select data-change="fJenis" aria-label="Filter jenis"><option value="">Semua</option><option value="Pelanggaran"' + (st.jenis === 'Pelanggaran' ? ' selected' : '') + '>Pelanggaran</option><option value="Kebaikan"' + (st.jenis === 'Kebaikan' ? ' selected' : '') + '>Kebaikan</option></select></span>' +
+        '</div></div>' +
         (catatan.length ? '<div class="tabel-bungkus"><table class="tabel"><thead><tr><th>Tanggal</th><th>Jenis</th><th>Aturan</th><th>Poin</th><th>Pencatat</th><th>Status</th><th></th></tr></thead><tbody>' +
-          catatan.map(function (c) { return '<tr><td style="white-space:nowrap">' + fmtTgl(c.tanggal) + '</td><td>' + lencana(c.jenis, c.jenis === 'Kebaikan' ? 'biru' : 'merah') + '</td><td style="max-width:280px">' + esc(c.aturan) + (c.ket ? '<br><small class="redup">' + esc(c.ket) + '</small>' : '') + '</td><td style="white-space:nowrap"><span class="' + (c.poin < 0 ? 'angka-min' : 'angka-plus') + '">' + bertanda(c.poin) + ' Poin</span></td><td>' + esc(c.pencatat) + '</td><td>' + lencanaStatus(c.status) + infoKonf(c) + '</td><td class="kanan" style="white-space:nowrap">' + (c.bukti ? '<button class="ikon-tbl" data-aksi="bukti" data-id="' + c.id + '" aria-label="Lihat bukti">' + ikon('image') + '</button>' : '') + (bolehUbah(c) ? '<button class="ikon-tbl" data-aksi="menuCat" data-id="' + c.id + '" aria-label="Aksi">' + ikon('more_horiz') + '</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+          catatan.map(function (c) { return '<tr><td style="white-space:nowrap">' + fmtTgl(c.tanggal) + '</td><td>' + jenisTenang(c.jenis) + '</td><td style="min-width:220px">' + esc(c.aturan) + (c.ket ? '<br><small class="redup">' + esc(c.ket) + '</small>' : '') + '</td><td style="white-space:nowrap"><span class="' + (c.poin < 0 ? 'angka-min' : 'angka-plus') + '">' + bertanda(c.poin) + ' Poin</span></td><td>' + esc(c.pencatat) + '</td><td>' + statusTenang(c.status) + infoKonf(c) + '</td><td class="kanan" style="white-space:nowrap">' + (c.bukti ? '<button class="ikon-tbl" data-aksi="bukti" data-id="' + c.id + '" aria-label="Lihat bukti">' + ikon('image') + '</button>' : '') + (bolehUbah(c) ? '<button class="ikon-tbl" data-aksi="menuCat" data-id="' + c.id + '" aria-label="Aksi">' + ikon('more_horiz') + '</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>'
           : kosong('Belum ada catatan', 'Catatan pelanggaran dan kebaikan siswa akan tampil di sini.', 'history')) + '</section>' +
         ((d.arsip || []).length ? '<section class="kartu"><div class="kartu-kepala"><div><h2>' + ikon('inventory_2') + 'Catatan Tahun Ajaran Diarsipkan</h2><p>Sudah dipindah ke arsip; poinnya tetap dihitung.</p></div><button class="tbl kecil garis" data-aksi="lihatArsip">' + ikon('visibility', 'k') + ' Lihat Catatan Arsip</button></div>' +
           d.arsip.map(function (x) { return '<div class="catatan-mini" style="box-shadow:none;background:var(--lembut-2)"><div><b>Tahun Ajaran ' + esc(x.ta) + '</b><small>' + x.catatan + ' catatan · ' + x.nBaik + ' kebaikan · ' + x.nPel + ' pelanggaran</small></div><div style="text-align:right;white-space:nowrap"><span class="angka-plus">' + bertanda(x.kebaikan) + '</span> <span class="angka-min">' + x.pelanggaran + '</span></div></div>'; }).join('') + '</section>' : '') +
-        (d.surat.length ? '<section class="kartu"><div class="kartu-kepala"><h2>' + ikon('mail') + 'Surat Panggilan</h2></div>' + d.surat.map(function (x) { return '<div class="catatan-mini" style="box-shadow:none;background:var(--lembut-2)"><div><b>' + esc(x.nomor || 'Draf') + '</b><small>' + esc(x.tingkat) + ' · ' + fmtTgl(x.tanggal) + (x.tlStatus ? ' · ' + esc(x.tlStatus) : '') + '</small></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' + lencanaStatus(x.status) + (x.status === 'Diterbitkan' ? lencanaTL(x.tl) : '') + '</div></div>'; }).join('') + '</section>' : '');
-      var persen = Math.max(0, Math.min(100, Math.round(s.poin / awal * 100)));
-      ctx.panel('<div class="profil" style="padding-top:4px">' + avatar(s.nama, s.foto, 'raksasa') + '<h2 style="font-size:24px">' + esc(s.nama) + '</h2><div class="peran" style="font-size:16px">NIS: ' + esc(s.nis) + '</div><span class="tbl kecil pill" style="background:var(--kartu);color:var(--primer-teks);margin-top:10px;box-shadow:var(--bayang);pointer-events:none;font-size:16px">Kelas ' + esc(s.kelas) + '</span>' +
-        (s.status !== 'Aktif' ? '<div style="margin-top:8px">' + lencanaStatus(s.status) + '</div>' : '') + (s.keterangan ? '<p class="bantu" style="margin:8px 0 0;text-align:center">' + esc(s.keterangan) + '</p>' : '') + '</div>' +
-        '<div class="kartu-panel" style="margin-top:28px"><h3 style="font-size:17px;font-weight:600">Poin Saat Ini</h3><div style="display:grid;place-items:center;padding:20px 0 16px">' +
-        donat({ segmen: [{ nilai: persen, warna: s.kondisi === 'aman' ? 'var(--primer)' : s.kondisi === 'perhatian' ? '#E59E0B' : '#DC2626' }, { nilai: 100 - persen, warna: 'transparent' }], tengah: s.poin + ' / ' + awal, bawah: 'Poin', ukuran: 210, tebal: 20, besarTeks: 30 }) + '</div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--garis);padding-top:16px;text-align:center"><div style="border-right:1px solid var(--garis)"><small class="redup" style="letter-spacing:.04em">Kebaikan</small><div class="angka-plus" style="font-size:22px">' + bertanda(d.ringkas.kebaikan) + '</div></div><div><small class="redup" style="letter-spacing:.04em">Pelanggaran</small><div class="angka-min" style="font-size:22px">' + d.ringkas.pelanggaran + '</div></div></div></div>' +
-        (d.wali ? '<div class="kartu-panel" style="display:flex;align-items:center;gap:16px"><span class="ikon-bulat" style="width:52px;height:52px;border-radius:14px;background:var(--lembut);color:var(--primer-teks);display:grid;place-items:center">' + ikon('person') + '</span><div><small class="redup">Wali Kelas ' + esc(s.kelas) + '</small><b style="display:block;font-size:16px">' + esc(d.wali.nama) + '</b></div></div>' : '') +
-        '<div class="kartu-panel" style="display:grid;gap:10px">' +
-        (iz.ubahSiswa ? '<button class="tbl garis penuh" data-aksi="ubah">' + ikon('edit') + ' Ubah Data Siswa</button><label class="tbl garis penuh" style="position:relative">' + ikon('add_a_photo') + ' Ganti Foto<input type="file" accept="image/*" data-change="foto" style="position:absolute;inset:0;opacity:0;cursor:pointer" aria-label="Pilih foto siswa"></label>' : '') +
-        '<button class="tbl lembut penuh" data-aksi="cetak">' + ikon('print') + ' Cetak Rekam Jejak</button>' +
-        (iz.admin ? '<button class="tbl merah-garis penuh" data-aksi="hapusSiswa">' + ikon('delete') + ' Hapus Siswa</button>' : '') +
-        (s.hp_ortu ? '<a class="tbl hijau-garis penuh" target="_blank" rel="noopener" href="' + waLink(s.hp_ortu, 'Assalamualaikum Bapak/Ibu ' + (s.nama_ortu || 'Orang Tua/Wali') + ' dari ' + s.nama + ' (kelas ' + s.kelas + '). Kami dari ' + namaSekolah() + ' ingin menyampaikan informasi perkembangan kedisiplinan ananda.') + '">' + ikon('chat') + ' WhatsApp Orang Tua</a>' : '') + '</div>');
+        (d.surat.length ? '<section class="kartu"><div class="kartu-kepala"><h2>' + ikon('mail') + 'Surat Panggilan</h2></div>' + d.surat.map(function (x) { return '<div class="catatan-mini" style="box-shadow:none;background:var(--lembut-2)"><div><b>' + esc(x.nomor || 'Draf') + '</b><small>' + esc(x.tingkat) + ' · ' + fmtTgl(x.tanggal) + (x.tlStatus ? ' · ' + esc(x.tlStatus) : '') + '</small></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' + statusTenang(x.status) + (x.status === 'Diterbitkan' ? lencanaTL(x.tl) : '') + '</div></div>'; }).join('') + '</section>' : '');
+      ctx.aksi('menuSiswa', function (el) {
+        menuPop(el, (iz.ubahSiswa ? '<button data-aksi="ubah">' + ikon('edit') + 'Ubah data siswa</button><button data-aksi="gantiFoto">' + ikon('add_a_photo') + 'Ganti foto</button>' : '') +
+          (iz.admin ? (iz.ubahSiswa ? '<hr>' : '') + '<button data-aksi="hapusSiswa" style="color:var(--merah)">' + ikon('delete') + 'Hapus siswa</button>' : ''));
+      });
+      ctx.aksi('gantiFoto', function () { var f = $('#inFoto'); if (f) f.click(); });
       ctx.aksi('fJenis', function (el) { st.jenis = el.value; Router.tampilkan({ diam: true }); });
       ctx.aksi('bukti', function (el) { lihatBukti(el.getAttribute('data-id')); });
       ctx.aksi('menuCat', function (el) { var c = d.catatan.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0]; if (c) { c.nama = s.nama; menuCatatan(el, c); } });
