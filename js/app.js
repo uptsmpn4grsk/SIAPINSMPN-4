@@ -36,8 +36,10 @@ var Aset = {
     var b = (Sesi.boot && Sesi.boot.branding) || Layar.cfg || {};
     return jenis === 'logo' ? { url: b.logoUrl, id: b.logoId } : { url: b.gedungUrl, id: b.gedungId };
   },
+  tanpa: function (jenis) { return this.info(jenis).id === '-'; },                 // v1.6: foto gedung ditiadakan Admin
   img: function (jenis, atribut) {
     var i = this.info(jenis), simpan = '';
+    if (i.id === '-') return '';
     try { simpan = i.id ? localStorage.getItem('siapin_aset_' + i.id) || '' : ''; } catch (e) { }
     return '<img src="' + esc(simpan || i.url || this.BAWAAN[jenis]) + '" data-aset="' + jenis + '" data-id="' + esc(i.id || '') + '" onerror="Aset.cadangan(this)" referrerpolicy="no-referrer" ' + (atribut || '') + '>';
   },
@@ -79,7 +81,7 @@ var Shell = {
     this.ciut = true; try { this.ciut = localStorage.getItem('siapin_sisi_tetap') !== '1'; } catch (e) { }   // v1.5: bawaan ciut + buka saat disorot
     document.body.classList.add('app');
     var menu = b.menu.map(function (m) {
-      return '<a href="#/' + m.id + '" data-menu="' + m.id + '" title="' + esc(m.label) + '">' + ikon(m.ikon) + '<span class="lbl">' + esc(m.label) + '</span>' + (m.id === 'konfirmasi' ? '<span class="lencana-nav" data-badge="usulan" hidden></span>' : '') + '</a>';
+      return '<a href="#/' + m.id + '" data-menu="' + m.id + '" title="' + esc(m.label) + '">' + ikon(m.ikon) + '<span class="lbl">' + esc(m.label) + '</span>' + (m.id === 'konfirmasi' ? '<span class="lencana-nav" data-badge="usulan" hidden></span>' : m.id === 'pengaturan' ? '<span class="lencana-nav" data-badge="pendaftar" title="Pendaftar menunggu persetujuan" hidden></span>' : '') + '</a>';
     }).join('');
     var prioritas = ['dashboard', 'input', 'konfirmasi', 'siswa', 'rekap', 'surat', 'piket'], bawah = [];
     prioritas.forEach(function (id) { if (bawah.length < 4 && b.menu.some(function (m) { return m.id === id; })) bawah.push(b.menu.filter(function (m) { return m.id === id; })[0]); });
@@ -133,7 +135,8 @@ var Shell = {
     b = b || (Sesi.boot && Sesi.boot.badge) || {};
     $$('[data-badge=usulan]').forEach(function (el) { el.hidden = !b.usulan; el.textContent = b.usulan > 99 ? '99+' : (b.usulan || ''); });
     $$('[data-badge=rekom]').forEach(function (el) { el.hidden = !b.rekomendasi; });
-    if (Sesi.boot) Sesi.boot.badge = Object.assign({}, Sesi.boot.badge, { usulan: b.usulan, rekomendasi: b.rekomendasi });
+    $$('[data-badge=pendaftar]').forEach(function (el) { el.hidden = !b.pendaftar; el.textContent = b.pendaftar || ''; });
+    if (Sesi.boot) Sesi.boot.badge = Object.assign({}, Sesi.boot.badge, { usulan: b.usulan, rekomendasi: b.rekomendasi, pendaftar: b.pendaftar });
   }
 };
 
@@ -221,12 +224,18 @@ var Layar = {
     this.handler = this.aksi;
     this[id](q || {});
   },
-  kartu: function (isi) { $('#app').innerHTML = '<main class="layar"><div class="kartu-layar">' + isi + '</div></main>'; },
+  kartu: function (isi) {
+    var c = this.cfg || {}, foto = !Aset.tanpa('gedung');
+    $('#app').innerHTML = '<main class="layar' + (foto ? ' berfoto' : '') + '">' +
+      (foto ? '<aside class="layar-foto" aria-hidden="true" style="' + (typeof latarGedung === 'function' ? latarGedung(c) : '') + '">' + Aset.img('gedung', 'alt="" class="foto-gedung"') +
+        '<div class="layar-cap"><b>' + esc(c.namaSekolah || 'UPT SMP Negeri 4 Gresik') + '</b><span>Catatan kedisiplinan dan kebaikan siswa</span></div></aside>' : '') +
+      '<div class="kartu-layar">' + isi + '</div></main>';
+  },
   kepala: function () {
     var c = this.cfg || {};
     return '<div class="logo-kotak">' + Aset.img('logo', 'alt="Logo ' + esc(c.namaSekolah || 'sekolah') + '"') + '</div><h1>SIAPIN</h1><p class="sub">Sistem Aplikasi Positif dan Negatif</p>';
   },
-  ilustrasi: function () { return '<div class="ilustrasi">' + Aset.img('gedung', 'alt="Gedung sekolah" class="foto-gedung"') + '</div>'; },
+  ilustrasi: function () { return Aset.tanpa('gedung') ? '' : '<div class="ilustrasi">' + Aset.img('gedung', 'alt="Gedung sekolah" class="foto-gedung"') + '</div>'; },
   kaki: function () { var c = this.cfg || {}; return '<p class="kaki">' + esc(c.namaSekolah || 'UPT SMP Negeri 4 Gresik') + (c.tahunAjaran ? ' · Tahun Ajaran ' + esc(c.tahunAjaran) : '') + '</p>'; },
   login: function () {
     var self = this;
@@ -235,12 +244,13 @@ var Layar = {
       var c = self.cfg || {}, adaGoogle = !!c.googleClientId;
       self.kartu(self.kepala() + self.ilustrasi() +
         (adaGoogle ? '<div class="tombol-google" id="gBtn"><div class="rangka" style="height:52px;width:100%;border-radius:12px"></div></div><div class="atau">atau</div>' : '') +
-        '<button class="tbl garis-biru penuh" data-aksi="tampilSandi" id="tSandi"' + (adaGoogle ? '' : ' hidden') + '>' + ikon('key') + ' Masuk dengan email & kata sandi</button>' +
+        '<button class="tbl garis-biru penuh" data-aksi="tampilSandi" id="tSandi"' + (adaGoogle ? '' : ' hidden') + '>' + ikon('key') + ' Masuk dengan email/username & kata sandi</button>' +
         '<form id="fLogin" data-submit="masukSandi"' + (adaGoogle ? ' hidden' : '') + '>' +
         (adaGoogle ? '' : '<p class="bantu" style="text-align:center">Login Google belum diaktifkan. Masuk dengan email & kata sandi dari Admin.</p>') +
-        '<div class="field"><label for="lEmail">Email</label><input class="inp" id="lEmail" type="email" autocomplete="username" required placeholder="nama@sekolah.sch.id"></div>' +
+        '<div class="field"><label for="lEmail">Email atau username</label><input class="inp" id="lEmail" type="text" inputmode="email" autocapitalize="none" spellcheck="false" autocomplete="username" required placeholder="nama@sekolah.sch.id"></div>' +
         '<div class="field"><label for="lSandi">Kata sandi</label><input class="inp" id="lSandi" type="password" autocomplete="current-password" required></div>' +
-        '<button class="tbl penuh tbl-google" type="submit">Masuk</button></form>' + self.kaki());
+        '<button class="tbl penuh tbl-google" type="submit">Masuk</button></form>' +
+        (c.daftar ? '<p class="ajak-daftar">Belum punya akun? <a href="#/daftar">Daftar di sini</a></p>' : '') + self.kaki());
       if (adaGoogle) self.pasangGoogle(c.googleClientId);
     };
     gambar();
@@ -273,7 +283,7 @@ var Layar = {
       if (boot && boot.ok) lanjut(boot.data); else return API.panggil('auth.boot', {}).then(lanjut);
     }).catch(function (e) {
       if (tbl) tbl.classList.remove('sibuk');
-      if (e.code === 'TIDAK_TERDAFTAR') { Layar.pesanTolak = e.message; location.hash = '#/ditolak'; return; }
+      if (e.code === 'TIDAK_TERDAFTAR' || e.code === 'MENUNGGU') { Layar.pesanTolak = e.message; location.hash = '#/ditolak'; return; }
       toast(e.message, 'galat');
     });
   },
@@ -284,12 +294,70 @@ var Layar = {
       '<button class="tbl penuh tbl-google" type="submit">Masuk</button></form><p class="kaki"><a href="#/login">← Kembali ke halaman masuk</a></p>');
   },
   ditolak: function () {
-    var c = this.cfg || {};
+    var c = this.cfg || {}, tunggu = /menunggu persetujuan/i.test(this.pesanTolak || '');
     this.kartu('<span class="pita">' + ikon('shield', 'k') + ' SIAPIN • ' + esc(c.namaSekolah || 'UPT SMP Negeri 4 Gresik') + '</span>' +
-      '<div class="lingkar-ilustrasi">' + ikon('lock', 'b') .replace('class="ik b"', 'class="ik" style="width:96px;height:96px"') + '</div>' +
-      '<h1 style="font-size:28px;font-weight:600">Akses Ditolak</h1><p class="sub" style="margin:10px auto 30px;max-width:400px;line-height:1.7">' + esc(this.pesanTolak || 'Akun Anda belum terdaftar di SIAPIN. Hubungi Admin sekolah untuk mendaftarkan akun Google Anda.') + '</p>' +
-      '<a class="tbl lembut penuh tbl-google" href="#/login">' + ikon('arrow_back') + ' Kembali ke Login</a>');
+      '<div class="lingkar-ilustrasi' + (tunggu ? ' tunggu' : '') + '">' + ikon(tunggu ? 'schedule' : 'lock', 'b').replace('class="ik b"', 'class="ik" style="width:96px;height:96px"') + '</div>' +
+      '<h1 style="font-size:28px;font-weight:600">' + (tunggu ? 'Menunggu persetujuan' : 'Akun belum terdaftar') + '</h1><p class="sub" style="margin:10px auto 30px;max-width:400px;line-height:1.7">' + esc(this.pesanTolak || 'Akun Anda belum terdaftar di SIAPIN.') + '</p>' +
+      (!tunggu && c.daftar ? '<a class="tbl penuh tbl-google" href="#/daftar" style="margin-bottom:10px">' + ikon('person_add') + ' Daftar akun</a>' : '') +
+      '<a class="tbl lembut penuh tbl-google" href="#/login">' + ikon('arrow_back') + ' Kembali ke halaman masuk</a>');
     try { if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); } catch (e) { }
+  },
+  /* v1.6: pendaftaran akun mandiri — aktif setelah disetujui Admin */
+  daftar: function () {
+    var self = this, c = this.cfg || {};
+    if (!API.siap()) return this.login();
+    if (c.daftar === false) { this.kartu(this.kepala() + '<div class="kosong">' + ikon('lock') + '<h3>Pendaftaran ditutup</h3><p>Hubungi Admin sekolah untuk dibuatkan akun.</p></div><p class="kaki"><a href="#/login">Kembali ke halaman masuk</a></p>'); return; }
+    var peran = c.peranDaftar || ['Guru Mapel', 'Wali Kelas', 'BK', 'Kesiswaan'], adaGoogle = !!c.googleClientId;
+    this.kartu(this.kepala().replace('<p class="sub">Sistem Aplikasi Positif dan Negatif</p>', '') +
+      '<div class="judul-daftar"><h2>Daftar akun</h2><p>Isi data Anda. Akun aktif setelah diperiksa Admin sekolah.</p></div>' +
+      '<form id="fDaftar" data-submit="kirimDaftar" class="form-daftar" novalidate>' +
+      '<div class="field"><label for="rNama">Nama lengkap & gelar</label><input class="inp" id="rNama" autocomplete="name" placeholder="Ibu Siti Aminah, S.Pd" required></div>' +
+      '<div class="baris"><div class="field"><label for="rPeran">Tugas di sekolah</label><select class="inp" id="rPeran" data-change="peranDaftar">' + peran.map(function (p) { return '<option>' + p + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label for="rKelas">Kelas <span class="opsi">(bila ada)</span></label><input class="inp" id="rKelas" placeholder="7A, 7B"></div></div>' +
+      '<div class="baris"><div class="field"><label for="rNip">NIP <span class="opsi">(opsional)</span></label><input class="inp" id="rNip" inputmode="numeric"></div>' +
+      '<div class="field"><label for="rHp">No. HP <span class="opsi">(opsional)</span></label><input class="inp" id="rHp" inputmode="tel" autocomplete="tel"></div></div>' +
+      (adaGoogle ? '<div class="pilih-cara" role="tablist" aria-label="Cara masuk nanti">' : '<div hidden>') +
+        '<button type="button" role="tab" aria-selected="true" class="aktif" data-aksi="caraDaftar" data-c="sandi">' + ikon('key', 'k') + 'Email/username & sandi</button>' +
+        (adaGoogle ? '<button type="button" role="tab" aria-selected="false" data-aksi="caraDaftar" data-c="google">' + ikon('account_circle', 'k') + 'Akun Google</button>' : '') + '</div>' +
+      '<div id="caraSandi"><div class="field"><label for="rAkun">Email atau username</label><input class="inp" id="rAkun" autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="nama@gmail.com atau siti.aminah"><span class="bantu">Username: 3–30 huruf kecil/angka, boleh titik, garis bawah, atau tanda hubung.</span></div>' +
+      '<div class="baris"><div class="field"><label for="rSandi">Kata sandi</label><input class="inp" id="rSandi" type="password" autocomplete="new-password" placeholder="min. 8, huruf & angka"></div>' +
+      '<div class="field"><label for="rSandi2">Ulangi kata sandi</label><input class="inp" id="rSandi2" type="password" autocomplete="new-password"></div></div>' +
+      '<button class="tbl penuh tbl-google" type="submit">' + ikon('person_add') + ' Kirim pendaftaran</button></div>' +
+      '<div id="caraGoogle" hidden><p class="bantu" style="margin:0 0 10px">Lengkapi data di atas, lalu pilih akun Google Anda. Nanti Anda masuk dengan tombol Google.</p><div class="tombol-google" id="gDaftar"></div></div>' +
+      '</form><p class="ajak-daftar">Sudah punya akun? <a href="#/login">Masuk</a></p>' + this.kaki());
+    var gPasang = false;
+    this.aksiDaftar = {
+      caraDaftar: function (el) {
+        var g = el.getAttribute('data-c') === 'google';
+        $$('.pilih-cara button').forEach(function (b) { var on = b === el; b.classList.toggle('aktif', on); b.setAttribute('aria-selected', on); });
+        $('#caraSandi').hidden = g; $('#caraGoogle').hidden = !g;
+        if (g && !gPasang) {
+          gPasang = true;
+          muatSkrip('https://accounts.google.com/gsi/client').then(function () {
+            google.accounts.id.initialize({ client_id: c.googleClientId, callback: function (r) { self.kirimDaftar({ credential: r.credential }); }, ux_mode: 'popup', auto_select: false });
+            google.accounts.id.renderButton($('#gDaftar'), { theme: 'outline', size: 'large', text: 'signup_with', locale: 'id', width: Math.min(400, Math.max(240, $('#gDaftar').offsetWidth || 360)) });
+          }).catch(function () { $('#gDaftar').innerHTML = '<p class="bantu">Tombol Google tidak dapat dimuat. Gunakan email/username & sandi.</p>'; });
+        }
+      }
+    };
+  },
+  kirimDaftar: function (ekstra) {
+    var v = function (id) { return ($('#' + id) || {}).value || ''; }, f = $('#fDaftar'), tbl = $('button[type=submit]', f);
+    $$('.inp.salah', f).forEach(function (x) { x.classList.remove('salah'); });
+    var salah = function (id, pesan) { var el = $('#' + id); if (el) { el.classList.add('salah'); el.focus(); } toast(pesan, 'galat'); };
+    if (!ekstra && v('rNama').trim().length < 3) return salah('rNama', 'Tulis nama lengkap Anda.');
+    if (!ekstra) {
+      if (!v('rAkun').trim()) return salah('rAkun', 'Tulis email atau username.');
+      if (v('rSandi').length < 8 || !/[A-Za-z]/.test(v('rSandi')) || !/\d/.test(v('rSandi'))) return salah('rSandi', 'Kata sandi minimal 8 karakter, memuat huruf dan angka.');
+      if (v('rSandi') !== v('rSandi2')) return salah('rSandi2', 'Ulangan kata sandi tidak sama.');
+    }
+    var data = Object.assign({ nama: v('rNama'), peran: v('rPeran'), kelas: v('rKelas'), nip: v('rNip'), hp: v('rHp') }, ekstra || { akun: v('rAkun').trim().toLowerCase(), sandi: v('rSandi') });
+    if (tbl) tbl.classList.add('sibuk');
+    T('auth.daftar', data).then(function (r) {
+      Layar.kartu(Layar.kepala() + '<div class="selesai-daftar"><div class="lingkar-ilustrasi tunggu">' + ikon('schedule', 'b').replace('class="ik b"', 'class="ik" style="width:72px;height:72px"') + '</div>' +
+        '<h2>Pendaftaran terkirim</h2><p>' + esc(r.pesan) + '</p><p class="akun-daftar">Akun: <b>' + esc(r.akun) + '</b></p></div>' +
+        '<a class="tbl penuh tbl-google" href="#/login">' + ikon('arrow_back') + ' Kembali ke halaman masuk</a>' + Layar.kaki());
+    }).catch(function (e) { if (tbl) tbl.classList.remove('sibuk'); if (e.fields && e.fields.akun) salah('rAkun', e.message); else if (e.fields && e.fields.nama) salah('rNama', e.message); else toast(e.message, 'galat'); });
   },
   verifikasi: function (q) {
     var self = this;
@@ -304,7 +372,10 @@ var Layar = {
   aksi: {
     tampilSandi: function (el) { el.hidden = true; $('#fLogin').hidden = false; $('#lEmail').focus(); },
     masukSandi: function (f) { Layar.masuk('auth.sandi', { email: $('#lEmail').value, sandi: $('#lSandi').value }, $('button[type=submit]', f)); },
-    masukDarurat: function (f) { Layar.masuk('auth.darurat', { username: $('#dUser').value, password: $('#dPass').value }, $('button[type=submit]', f)); }
+    masukDarurat: function (f) { Layar.masuk('auth.darurat', { username: $('#dUser').value, password: $('#dPass').value }, $('button[type=submit]', f)); },
+    kirimDaftar: function () { Layar.kirimDaftar(); },
+    caraDaftar: function (el) { if (Layar.aksiDaftar) Layar.aksiDaftar.caraDaftar(el); },
+    peranDaftar: function () { }
   }
 };
 
@@ -339,6 +410,7 @@ var Setelah = {
         versi = b.versiData;
       }).catch(function () { });
     };
+    Setelah.cekBadge = cek;
     (function putar() { setTimeout(function () { cek(); putar(); }, Date.now() - terakhir > 120000 ? 180000 : 60000); })();
     document.addEventListener('visibilitychange', function () { if (!document.hidden) cek(); });
   }

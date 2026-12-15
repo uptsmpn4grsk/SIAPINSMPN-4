@@ -448,27 +448,58 @@ Router.daftar('unggah', {
     var NAMA_ASET = { logo: 'Logo', gedung: 'Gambar gedung', ttd: 'Tanda tangan' };
     function kotakAset(jenis, judul, dipakai, ik) {
       var br = Sesi.boot.branding, ada = jenis === 'logo' ? br.logoId : jenis === 'gedung' ? br.gedungId : br.ttd;
+      var tanpa = jenis === 'gedung' && ada === '-', sendiri = !!ada && !tanpa, tampil = jenis === 'ttd' ? sendiri : !tanpa;
       var isi = jenis === 'ttd' ? (ada ? '<span class="rangka" style="width:100%;height:100%"></span>' : '<span class="bulat" style="background:transparent">' + ikon(ik, 'b') + '</span><small>Belum ada</small>')
-        : Aset.img(jenis, 'alt="' + judul + '"');
+        : tanpa ? '<span class="bulat" style="background:transparent">' + ikon('image', 'b') + '</span><small>Tidak ditampilkan</small>' : Aset.img(jenis, 'alt="' + judul + '"');
       return '<div class="aset"><label class="dropzone aset-pratinjau ' + jenis + '" id="pv_' + jenis + '">' + isi + '<input type="file" accept="' + (jenis === 'gedung' ? 'image/*' : 'image/png,image/jpeg,image/webp') + '" data-change="pilih_' + jenis + '" aria-label="' + judul + '"></label>' +
-        '<b>' + judul + '</b><small>' + dipakai + (jenis !== 'ttd' && !ada ? ' · <i>memakai gambar bawaan</i>' : '') + '</small>' +
-        '<div class="aset-aksi"><label class="tbl mini lembut" style="position:relative">' + ikon('upload_file', 'k') + (ada ? ' Ganti' : ' Unggah') + '<input type="file" accept="image/*" data-change="pilih_' + jenis + '" style="position:absolute;inset:0;opacity:0;cursor:pointer" aria-label="Pilih ' + judul + '"></label>' +
-        (ada ? '<button class="tbl mini merah-garis" data-aksi="hapusAset" data-j="' + jenis + '">' + ikon('delete', 'k') + ' Hapus</button>' : '') + '</div></div>';
+        '<b>' + judul + '</b><small>' + dipakai + (jenis !== 'ttd' && !ada ? ' · <i>memakai gambar bawaan</i>' : tanpa ? ' · <i>tidak ditampilkan</i>' : '') + '</small>' +
+        '<div class="aset-aksi"><label class="tbl mini lembut" style="position:relative">' + ikon('upload_file', 'k') + (tampil ? ' Ganti' : ' Unggah') + '<input type="file" accept="image/*" data-change="pilih_' + jenis + '" style="position:absolute;inset:0;opacity:0;cursor:pointer" aria-label="Pilih ' + judul + '"></label>' +
+        (jenis === 'gedung' && !tanpa && Sesi.boot.izin.admin ? '<button class="tbl mini garis" data-aksi="aturGedung">' + ikon('tune', 'k') + ' Atur</button>' : '') +
+        (sendiri || (jenis === 'gedung' && !tanpa) ? '<button class="tbl mini merah-garis" data-aksi="hapusAset" data-j="' + jenis + '">' + ikon('delete', 'k') + ' Hapus</button>' : '') +
+        (tanpa ? '<button class="tbl mini garis" data-aksi="gedungBawaan">Pakai gambar bawaan</button>' : '') + '</div></div>';
     }
     function unggahAset(jenis, f) {
       if (!f) return; if (f.size > 10 * 1048576) return toast('Ukuran melebihi 10 MB.', 'galat');
-      var siap = jenis === 'gedung' ? kecilkanGambar(f, 1280, .86) : (f.type === 'image/png' && f.size < 700 * 1024 ? bacaBerkas(f).then(function (d) { return { data: d, mime: 'image/png' }; }) : kecilkanGambar(f, jenis === 'logo' ? 512 : 700, .9, true));
+      var siap = jenis === 'gedung' ? kecilkanGambar(f, 1920, .86) : (f.type === 'image/png' && f.size < 700 * 1024 ? bacaBerkas(f).then(function (d) { return { data: d, mime: 'image/png' }; }) : kecilkanGambar(f, jenis === 'logo' ? 512 : 700, .9, true));
       toast('Mengunggah ' + NAMA_ASET[jenis].toLowerCase() + '…', 'info');
       Aset._ttd = null; siap.then(function (g) { return T('berkas.unggah', { jenis: jenis, mime: g.mime, data: g.data, nama: f.name }, { sesudah: [['auth.boot', {}]], lengkap: true }); })
         .then(function (res) { var b = res.sesudah && res.sesudah[0]; if (b && b.ok) Sesi.terapkanBoot(b.data); try { localStorage.removeItem('siapin_cfg'); } catch (e) { } toast(NAMA_ASET[jenis] + ' diperbarui. ' + (jenis === 'ttd' ? 'Dipakai di surat berikutnya.' : 'Lihat di menu kiri, dashboard, dan halaman masuk.'), 'sukses', 5000); Router.tampilkan({ diam: true, tetapGulir: true }); })
         .catch(galatKeToast);
     }
     ctx.aksi('pilih_ttd', function (el) { unggahAset('ttd', el.files[0]); el.value = ''; });
+    function terapkanAset(res, pesan) { var b = res.sesudah && res.sesudah[0]; if (b && b.ok) Sesi.terapkanBoot(b.data); try { localStorage.removeItem('siapin_cfg'); } catch (e) { } toast(pesan, 'sukses'); Router.tampilkan({ diam: true, tetapGulir: true }); }
     ctx.aksi('hapusAset', function (el) {
-      var j = el.getAttribute('data-j');
-      Modal.konfirmasi('Hapus ' + NAMA_ASET[j].toLowerCase() + '?', j === 'ttd' ? 'Surat berikutnya dicetak tanpa gambar tanda tangan (ruang tanda tangan basah tetap tersedia).' : 'Aplikasi kembali memakai gambar bawaan.', { ya: 'Hapus', bahaya: true }).then(function (ya) {
-        if (ya) Aset._ttd = null; if (ya) T('aset.hapus', { jenis: j }, { sesudah: [['auth.boot', {}]], lengkap: true }).then(function (res) { var b = res.sesudah && res.sesudah[0]; if (b && b.ok) Sesi.terapkanBoot(b.data); try { localStorage.removeItem('siapin_cfg'); } catch (e) { } toast(NAMA_ASET[j] + ' dihapus.', 'sukses'); Router.tampilkan({ diam: true, tetapGulir: true }); }).catch(galatKeToast);
+      var j = el.getAttribute('data-j'), br = Sesi.boot.branding;
+      var pesan = j === 'ttd' ? 'Surat berikutnya dicetak tanpa gambar tanda tangan (ruang tanda tangan basah tetap tersedia).'
+        : j === 'gedung' ? 'Foto gedung tidak ditampilkan lagi di dashboard dan halaman masuk. Anda bisa mengunggah foto baru atau memakai gambar bawaan kapan saja.' : 'Aplikasi kembali memakai logo bawaan.';
+      Modal.konfirmasi('Hapus ' + NAMA_ASET[j].toLowerCase() + '?', pesan, { ya: 'Hapus', bahaya: true }).then(function (ya) {
+        if (!ya) return; Aset._ttd = null;
+        T('aset.hapus', { jenis: j }, { sesudah: [['auth.boot', {}]], lengkap: true }).then(function (res) { terapkanAset(res, NAMA_ASET[j] + ' dihapus.'); }).catch(galatKeToast);
       });
+    });
+    ctx.aksi('gedungBawaan', function () {
+      T('aset.hapus', { jenis: 'gedung', bawaan: true }, { sesudah: [['auth.boot', {}]], lengkap: true }).then(function (res) { terapkanAset(res, 'Memakai foto gedung bawaan.'); }).catch(galatKeToast);
+    });
+    /* v1.6: atur posisi & kejelasan foto gedung sebagai latar dashboard dan halaman masuk */
+    ctx.aksi('aturGedung', function () {
+      var br = Object.assign({}, Sesi.boot.branding), m = Modal.buka({ judul: 'Atur foto gedung', lebar: 720,
+        isi: '<p class="bantu" style="margin:0 0 14px">Foto gedung tampil sebagai latar sapaan di dashboard dan di halaman masuk. Geser untuk memilih bagian foto yang terlihat dan seberapa jelas fotonya.</p>' +
+          '<div id="pratGedung"></div>' +
+          '<div class="baris" style="margin-top:16px"><div class="field"><label for="gPos">Bagian foto yang terlihat <output id="oPos"></output></label><input type="range" id="gPos" min="0" max="100" step="1" value="' + (br.gedungPosisi == null ? 50 : br.gedungPosisi) + '"><span class="bantu rentang"><span>Atas</span><span>Bawah</span></span></div>' +
+          '<div class="field"><label for="gKej">Kejelasan foto <output id="oKej"></output></label><input type="range" id="gKej" min="15" max="100" step="1" value="' + (br.gedungKejelasan || 55) + '"><span class="bantu rentang"><span>Samar</span><span>Jelas</span></span></div></div>',
+        kaki: '<button class="tbl garis" data-tutup>Batal</button><button class="tbl" data-aksi-modal="simpanGedung">Simpan tampilan</button>' });
+      var gambar = function () {
+        br.gedungPosisi = Number($('#gPos', m).value); br.gedungKejelasan = Number($('#gKej', m).value);
+        $('#oPos', m).textContent = br.gedungPosisi + '%'; $('#oKej', m).textContent = br.gedungKejelasan + '%';
+        $('#pratGedung', m).innerHTML = sapaDashboard('Contoh tampilan sapaan di dashboard dengan foto gedung sekolah sebagai latar.', '#/unggah', 0, br);
+      };
+      ['input', 'change'].forEach(function (ev) { $('#gPos', m).addEventListener(ev, gambar); $('#gKej', m).addEventListener(ev, gambar); });
+      gambar();
+      $('[data-aksi-modal="simpanGedung"]', m).onclick = function (e) {
+        var t = e.currentTarget; t.classList.add('sibuk');
+        T('pengaturan.simpan', { nilai: { GEDUNG_POSISI: String(br.gedungPosisi), GEDUNG_KEJELASAN: String(br.gedungKejelasan) } }, { sesudah: [['auth.boot', {}]], lengkap: true })
+          .then(function (res) { Modal.tutup(); terapkanAset(res, 'Tampilan foto gedung disimpan.'); }).catch(function (er) { t.classList.remove('sibuk'); galatKeToast(er); });
+      };
     });
     ctx.aksi('pilih_aturan', function (el) { if (el.files[0]) pratinjau('aturan', el.files[0]); el.value = ''; });
     ctx.aksi('pilih_siswa', function (el) { if (el.files[0]) pratinjau('siswa', el.files[0]); el.value = ''; });
@@ -553,7 +584,7 @@ Router.daftar('pengaturan', {
       if (ctx.basi()) return;
       var tab = function (t, l) { return '<button data-aksi="tab" data-t="' + t + '" class="' + (st.tab === t ? 'aktif' : '') + '">' + l + '</button>'; };
       ctx.el.innerHTML = '<div class="kepala"><div><h1>' + (adm ? 'Pengaturan Sistem' : 'Master Aturan') + '</h1><p>' + (adm ? 'Kelola master aturan, hak akses pengguna, kelas, dan konfigurasi umum SIAPIN.' : 'Katalog pelanggaran dan kebaikan beserta bobot poinnya.') + '</p></div>' +
-        (adm ? '<div class="tab-grup">' + tab('aturan', 'Master Aturan') + tab('pengguna', 'Pengguna') + tab('kelas', 'Kelas') + tab('umum', 'Pengaturan Umum') + tab('arsip', 'Arsip & Cadangan') + tab('keamanan', 'Keamanan') + '</div>' : '') + '</div><div id="isiTab"></div>';
+        (adm ? '<div class="tab-grup">' + tab('aturan', 'Master Aturan') + tab('pengguna', 'Pengguna' + ((Sesi.boot.badge || {}).pendaftar ? ' <span class="lencana-tab">' + Sesi.boot.badge.pendaftar + '</span>' : '')) + tab('kelas', 'Kelas') + tab('umum', 'Pengaturan Umum') + tab('arsip', 'Arsip & Cadangan') + tab('keamanan', 'Keamanan') + '</div>' : '') + '</div><div id="isiTab"></div>';
       var isi = { aturan: tabAturan, pengguna: tabPengguna, kelas: tabKelas, umum: tabUmum, arsip: tabArsip, keamanan: tabKeamanan }[st.tab];
       isi(ctx, st, h);
       ctx.aksi('tab', function (el) { st.tab = el.getAttribute('data-t'); Router.muatUlang(); });
@@ -606,30 +637,45 @@ function tabAturan(ctx, st, h) {
   ctx.nanti(gambar);
 }
 function tabPengguna(ctx, st, h) {
-  var daftar = h[1], kelas = h[2];
+  var semua = h[1], kelas = h[2];
+  var tunggu = semua.filter(function (u) { return u.status === 'Menunggu'; }).sort(function (a, b) { return String(a.dibuat).localeCompare(String(b.dibuat)); });
+  var daftar = semua.filter(function (u) { return u.status !== 'Menunggu'; });
   var warna = { Admin: 'merah', Kesiswaan: 'biru', BK: 'kuning', 'Wali Kelas': 'hijau', 'Guru Mapel': 'abu' };
-  $('#isiTab', ctx.el).innerHTML = '<section class="kartu"><div class="kartu-kepala"><div><h2>Pengguna & Hak Akses</h2><p>Hanya akun di daftar ini yang dapat masuk. Masuk dengan Google memakai email yang sama, atau dengan kata sandi yang diatur Admin.</p></div><div class="kanan"><a class="tbl garis kecil" href="#/unggah">' + ikon('upload_file', 'k') + ' Impor .xlsx</a><button class="tbl" data-aksi="tambahPengguna">' + ikon('person_add') + ' Tambah Pengguna</button></div></div>' +
+  var kartuTunggu = tunggu.length ? '<section class="kartu kartu-tunggu"><div class="kartu-kepala"><div><h2>Menunggu persetujuan <span class="lencana-tab">' + tunggu.length + '</span></h2><p>Mendaftar sendiri dari halaman masuk. Periksa nama dan tugasnya, lalu setujui atau tolak.</p></div></div>' +
+    '<div class="daftar-tunggu">' + tunggu.map(function (u) {
+      return '<div class="baris-tunggu"><div class="siswa-sel">' + avatar(u.nama) + '<div><b>' + esc(u.nama) + '</b><small>' + esc(u.email) + (u.punyaSandi ? ' · kata sandi' : ' · akun Google') + '</small></div></div>' +
+        '<div class="minta"><span>' + esc(u.peran) + (u.kelas ? ' · ' + esc(u.kelas) : '') + '</span><small>Daftar ' + fmtTgl(String(u.dibuat).slice(0, 10)) + (u.nip ? ' · NIP ' + esc(u.nip) : '') + '</small></div>' +
+        '<div class="aksi-tunggu"><button class="tbl mini garis merah-garis" data-aksi="tolakPengguna" data-e="' + esc(u.email) + '">Tolak</button><button class="tbl mini" data-aksi="setujuiPengguna" data-e="' + esc(u.email) + '">' + ikon('check', 'k') + ' Setujui</button></div></div>';
+    }).join('') + '</div></section>' : '';
+  $('#isiTab', ctx.el).innerHTML = kartuTunggu + '<section class="kartu"><div class="kartu-kepala"><div><h2>Pengguna & Hak Akses</h2><p>Hanya akun di daftar ini yang dapat masuk. Masuk dengan Google memakai email yang sama, atau dengan kata sandi yang diatur Admin.</p></div><div class="kanan"><a class="tbl garis kecil" href="#/unggah">' + ikon('upload_file', 'k') + ' Impor .xlsx</a><button class="tbl" data-aksi="tambahPengguna">' + ikon('person_add') + ' Tambah Pengguna</button></div></div>' +
     (daftar.length ? '<div class="tabel-bungkus"><table class="tabel"><thead><tr><th>Pengguna</th><th>Peran</th><th>Kelas</th><th>Masuk</th><th>Status</th><th class="kanan">Aksi</th></tr></thead><tbody>' +
       daftar.map(function (u) { return '<tr' + (u.status === 'Aktif' ? '' : ' style="opacity:.55"') + '><td><div class="siswa-sel">' + avatar(u.nama) + '<div><b>' + esc(u.nama) + '</b><small>' + esc(u.email) + '</small></div></div></td><td>' + lencana(u.peran, warna[u.peran]) + '</td><td>' + esc(u.kelasEfektif.join(', ') || '-') + '</td><td><small>Google' + (u.punyaSandi ? ' · Sandi ✓' : '') + '</small></td><td>' + lencanaStatus(u.status) + '</td>' +
         '<td class="kanan" style="white-space:nowrap"><button class="ikon-tbl" data-aksi="ubahPengguna" data-e="' + esc(u.email) + '" aria-label="Ubah" style="color:var(--primer-teks)">' + ikon('edit') + '</button><button class="ikon-tbl" data-aksi="sandiPengguna" data-e="' + esc(u.email) + '" aria-label="Atur kata sandi" title="Atur kata sandi">' + ikon('key') + '</button>' + (u.email !== Sesi.me.email ? '<button class="ikon-tbl" data-aksi="hapusPengguna" data-e="' + esc(u.email) + '" aria-label="Hapus" title="Hapus pengguna" style="color:var(--merah)">' + ikon('delete') + '</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : kosong('Belum ada pengguna', '', 'group')) + '</section>';
-  function form(u) {
+  function form(u, setujui) {
     var baru = !u; u = u || { peran: 'Guru Mapel', status: 'Aktif', kelas: '' };
-    var m = Modal.buka({ judul: baru ? 'Tambah Pengguna' : 'Ubah Pengguna', isi: '<form class="form" id="fPeng" data-submit="simpanPengguna">' +
-      '<div class="field"><label for="pEmail">Email Google <span class="wajib">*</span></label><input class="inp" id="pEmail" type="email" required value="' + esc(u.email || '') + '"' + (baru ? '' : ' readonly') + '></div>' +
+    if (setujui) u = Object.assign({}, u, { status: 'Aktif' });
+    var m = Modal.buka({ judul: setujui ? 'Setujui Pendaftar' : baru ? 'Tambah Pengguna' : 'Ubah Pengguna', isi: '<form class="form" id="fPeng" data-submit="simpanPengguna">' +
+      '<div class="field"><label for="pEmail">Email atau username <span class="wajib">*</span></label><input class="inp" id="pEmail" autocapitalize="none" spellcheck="false" required value="' + esc(u.email || '') + '"' + (baru ? '' : ' readonly') + ' placeholder="nama@gmail.com atau siti.aminah"><span class="bantu">Email bisa masuk dengan Google atau kata sandi. Username masuk dengan kata sandi.</span></div>' +
       '<div class="field"><label for="pNama">Nama lengkap & gelar</label><input class="inp" id="pNama" value="' + esc(u.nama || '') + '" placeholder="Ibu Siti Aminah, S.Pd"></div>' +
       '<div class="baris"><div class="field"><label for="pPeran">Peran</label><select class="inp" id="pPeran">' + ['Admin', 'Kesiswaan', 'BK', 'Wali Kelas', 'Guru Mapel'].map(function (p) { return '<option' + (u.peran === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
       '<div class="field"><label for="pKelas">Kelas diampu <span class="opsi">(pisah koma)</span></label><input class="inp" id="pKelas" value="' + esc(u.kelas || '') + '" placeholder="7A, 7B"><span class="bantu">Wali Kelas: kelas walinya. Guru Mapel: kelas yang diajar (kosong = semua).</span></div></div>' +
       '<div class="baris"><div class="field"><label for="pNip">NIP</label><input class="inp" id="pNip" value="' + esc(u.nip || '') + '"></div><div class="field"><label for="pHp">No. HP</label><input class="inp" id="pHp" value="' + esc(u.hp || '') + '"></div></div>' +
-      '<div class="baris"><div class="field"><label for="pStatus">Status</label><select class="inp" id="pStatus"><option' + (u.status === 'Aktif' ? ' selected' : '') + '>Aktif</option><option' + (u.status === 'Nonaktif' ? ' selected' : '') + '>Nonaktif</option></select></div>' +
+      '<div class="baris"><div class="field"><label for="pStatus">Status</label><select class="inp" id="pStatus"><option' + (u.status === 'Aktif' ? ' selected' : '') + '>Aktif</option><option' + (u.status === 'Nonaktif' ? ' selected' : '') + '>Nonaktif</option>' + (u.status === 'Menunggu' ? '<option>Menunggu</option>' : '') + '</select></div>' +
       (baru ? '<div class="field"><label for="pSandi">Kata sandi awal <span class="opsi">(opsional)</span></label><input class="inp" id="pSandi" type="text" autocomplete="off" placeholder="min. 8, huruf & angka"></div>' : '') + '</div></form>',
       kaki: '<button class="tbl garis" data-tutup>Batal</button><button class="tbl" type="submit" form="fPeng">Simpan</button>' });
     Global.simpanPengguna = function () {
       var t = $('button[type=submit]', m); t.classList.add('sibuk');
       T('pengguna.simpan', { email: $('#pEmail').value, nama: $('#pNama').value, peran: $('#pPeran').value, kelas: $('#pKelas').value, nip: $('#pNip').value, hp: $('#pHp').value, status: $('#pStatus').value, sandi: baru ? $('#pSandi').value : '' }, { sesudah: [['pengguna.list', {}], ['kelas.list', {}]] })
-        .then(function () { Modal.tutup(); toast('Pengguna disimpan.', 'sukses'); Router.tampilkan({ diam: true }); }).catch(function (e) { t.classList.remove('sibuk'); galatKeToast(e); });
+        .then(function () { Modal.tutup(); toast(setujui ? 'Pendaftar disetujui dan sudah bisa masuk.' : 'Pengguna disimpan.', 'sukses'); Setelah.cekBadge && Setelah.cekBadge(); Router.tampilkan({ diam: true }); }).catch(function (e) { t.classList.remove('sibuk'); galatKeToast(e); });
     };
   }
-  var cari = function (e) { return daftar.filter(function (u) { return u.email === e; })[0]; };
+  var cari = function (e) { return semua.filter(function (u) { return u.email === e; })[0]; };
+  ctx.aksi('setujuiPengguna', function (el) { form(cari(el.getAttribute('data-e')), true); });
+  ctx.aksi('tolakPengguna', function (el) {
+    var u = cari(el.getAttribute('data-e'));
+    Modal.konfirmasi('Tolak pendaftar?', 'Pendaftaran <b>' + esc(u.nama) + '</b> (' + esc(u.email) + ') dihapus. Yang bersangkutan bisa mendaftar ulang bila perlu.', { ya: 'Tolak pendaftaran', bahaya: true })
+      .then(function (ya) { if (ya) T('pengguna.hapus', { email: u.email }, { sesudah: [['pengguna.list', {}]] }).then(function () { toast('Pendaftaran ' + u.nama + ' ditolak.', 'sukses'); Setelah.cekBadge && Setelah.cekBadge(); Router.tampilkan({ diam: true }); }).catch(galatKeToast); });
+  });
   ctx.aksi('tambahPengguna', function () { form(null); });
   ctx.aksi('ubahPengguna', function (el) { form(cari(el.getAttribute('data-e'))); });
   ctx.aksi('hapusPengguna', function (el) {
@@ -742,6 +788,11 @@ function formNaikKelas(semua, daftarKelas) {
   };
   gambarSiswa(); ringkas();
 }
+/* v1.6: pendaftaran akun mandiri dari halaman masuk */
+function kartuDaftarUmum(n) {
+  return '<section class="kartu"><div class="kartu-kepala"><div><h2>' + ikon('person_add') + 'Pendaftaran akun</h2><p>Guru dan staf bisa mendaftar sendiri dari halaman masuk. Akun baru aktif setelah Admin menyetujuinya di tab Pengguna.</p></div></div><div class="form">' +
+    '<div class="baris"><div class="field"><label for="u_PENDAFTARAN_AKTIF">Tombol "Daftar" di halaman masuk</label><select class="inp" id="u_PENDAFTARAN_AKTIF" data-k="PENDAFTARAN_AKTIF"><option value="Ya"' + (n.PENDAFTARAN_AKTIF !== 'Tidak' ? ' selected' : '') + '>Tampilkan — pendaftaran dibuka</option><option value="Tidak"' + (n.PENDAFTARAN_AKTIF === 'Tidak' ? ' selected' : '') + '>Sembunyikan — hanya Admin yang menambah akun</option></select></div></div></div></section>';
+}
 /* v1.4: pengaturan Mode Piket di tab Pengaturan Umum */
 function kartuPiketUmum(aturan, n, p) {
   var dipilih = String(n.ATURAN_PIKET || '').split(/[,;\s]+/).filter(String), oto = !dipilih.length, cek = oto ? (p.piketOtomatis || []) : dipilih;
@@ -764,7 +815,7 @@ function tabUmum(ctx, st, h) {
     '<div class="baris r3">' + f('TAHUN_AJARAN', 'Tahun ajaran', 'Kosong = otomatis (' + esc(p.tahunAjaranEfektif) + ')') + f('KEPALA_SEKOLAH', 'Kepala sekolah') + f('NIP_KEPALA', 'NIP kepala sekolah') + '</div></div></section>' +
     '<section class="kartu"><div class="kartu-kepala"><h2>' + ikon('tune') + 'Poin & Batas Rekomendasi</h2></div><div class="baris r3">' + f('POIN_AWAL', 'Poin awal siswa baru', '', 'number') + f('BATAS_WALI', 'Batas panggil Wali Kelas', 'Poin di bawah angka ini', 'number') + f('BATAS_BK', 'Batas panggil BK & Kesiswaan', 'Harus lebih kecil dari batas wali', 'number') + '</div></section>' +
     '<section class="kartu"><div class="kartu-kepala"><h2>' + ikon('mail') + 'Surat Panggilan</h2>' + (p.template ? '<a class="tbl kecil garis" target="_blank" rel="noopener" href="' + esc(p.template.url) + '">' + ikon('open_in_new', 'k') + ' Buka template ' + (p.template.kustom ? 'unggahan' : 'bawaan') + '</a>' : '') + '</div><div class="form"><div class="baris">' + f('FORMAT_NOMOR', 'Format nomor surat', '{urut} = nomor urut per tahun · {tahun} · {bulan} (romawi)') + f('FRONTEND_URL', 'Alamat situs SIAPIN', 'Untuk QR verifikasi. Terisi otomatis.') + '</div><div class="baris">' + f('TEMPAT_PANGGILAN', 'Tempat pertemuan bawaan') + f('PUKUL_PANGGILAN', 'Jam pertemuan bawaan') + '</div></div></section>' +
-    kartuPiketUmum(h[0] || [], n, p) +
+    kartuDaftarUmum(n) + kartuPiketUmum(h[0] || [], n, p) +
     '<section class="kartu"><div class="kartu-kepala"><div><h2>' + ikon('summarize') + 'Laporan Bulanan Kepala Sekolah</h2><p>PDF ringkasan per kelas dikirim ke email kepala sekolah. Laporan juga bisa dibuat kapan saja dari menu Rekap.</p></div></div><div class="baris">' +
     f('EMAIL_KEPALA', 'Email kepala sekolah', 'Penerima laporan bulanan', 'email') +
     '<div class="field"><label for="u_LAPORAN_OTOMATIS">Kirim otomatis tiap tanggal 1</label><select class="inp" id="u_LAPORAN_OTOMATIS" data-k="LAPORAN_OTOMATIS"><option value="Ya"' + (n.LAPORAN_OTOMATIS !== 'Tidak' ? ' selected' : '') + '>Ya, kirim laporan bulan lalu (±06.00)</option><option value="Tidak"' + (n.LAPORAN_OTOMATIS === 'Tidak' ? ' selected' : '') + '>Tidak, buat manual saja</option></select></div></div>' +

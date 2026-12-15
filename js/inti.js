@@ -305,7 +305,7 @@ var Diam = {
 
 /* =========================== ROUTER =========================== */
 var Halaman = {}, HST = {};
-var RUTE_PUBLIK = { login: 1, darurat: 1, ditolak: 1, verifikasi: 1 };
+var RUTE_PUBLIK = { login: 1, darurat: 1, ditolak: 1, verifikasi: 1, daftar: 1 };
 var Router = {
   seq: 0, ctx: null, rute: null,
   daftar: function (id, def) { Halaman[id] = def; },

@@ -5,6 +5,21 @@
 'use strict';
 
 /* =========================== DASHBOARD =========================== */
+/* v1.6: sapaan dashboard — foto gedung sekolah sebagai latar (posisi & kejelasan diatur di Unggah Berkas) */
+function latarGedung(br) {
+  br = br || (Sesi.boot && Sesi.boot.branding) || {};
+  var k = Math.max(15, Math.min(100, Number(br.gedungKejelasan) || 55)), pos = Math.max(0, Math.min(100, isFinite(Number(br.gedungPosisi)) && br.gedungPosisi !== '' ? Number(br.gedungPosisi) : 50));
+  return '--foto-posisi:' + pos + '%;--foto-kejelasan:' + (k / 100);
+}
+function sapaDashboard(teks, tujuan, usulan, br) {
+  var me = Sesi.me || {}, jam = new Date().getHours(), foto = !Aset.tanpa('gedung');
+  var salam = jam < 11 ? 'Selamat pagi' : jam < 15 ? 'Selamat siang' : jam < 18 ? 'Selamat sore' : 'Selamat malam';
+  return '<section class="banner sapa' + (foto ? ' berfoto' : '') + '" style="' + latarGedung(br) + '">' +
+    (foto ? '<div class="sapa-foto" aria-hidden="true">' + Aset.img('gedung', 'alt="" class="foto-gedung"') + '</div>' : '') +
+    '<div class="sapa-isi"><p class="sapa-tgl">' + fmtTgl(tglLokal(), true) + '</p><h1>' + salam + ', ' + esc(sapaanHormat(me)) + '</h1><p>' + esc(teks) + '</p>' +
+    '<div class="sapa-aksi">' + (usulan ? '<a class="tbl" href="#/konfirmasi">' + ikon('fact_check', 'k') + ' Konfirmasi ' + usulan + ' usulan</a>' : '') +
+    '<a class="tbl ' + (usulan ? 'kaca' : '') + '" href="' + tujuan + '">' + (Sesi.boleh('surat') ? 'Lihat rekomendasi surat' : 'Input catatan') + '</a></div></div></section>';
+}
 Router.daftar('dashboard', {
   judul: 'Dashboard', kerangka: Rangka.dashboard,
   muat: function () { return [['dash.data', { bulan: (HST.dashboard || {}).bulan || '' }]]; },
@@ -20,10 +35,8 @@ Router.daftar('dashboard', {
         : me.peran === 'Guru Mapel' ? 'Anda memiliki ' + k.usulan + ' catatan usulan yang menunggu konfirmasi petugas. Catat pelanggaran maupun kebaikan siswa dengan cepat dari menu Input Catatan.'
           : 'Di kelas Anda ada ' + k.bawahBatas + ' siswa yang perlu perhatian khusus dan ' + k.usulan + ' catatan menunggu konfirmasi.';
       var tujuan = Sesi.boleh('surat') ? '#/surat' : '#/input';
-      var item = function (ik, angkaV, lbl, tbl, href, utama) { return '<div class="item"><span class="ikon-bulat">' + ikon(ik) + '</span><div><div class="angka">' + angka(angkaV) + '</div><div class="lbl">' + lbl + '</div></div>' + (tbl ? '<a class="tbl kecil pill ' + (utama ? '' : 'lembut') + '" href="' + href + '">' + tbl + '</a>' : '') + '</div>'; };
-      ctx.el.innerHTML =
-        '<section class="banner"><div class="gambar foto">' + Aset.img('gedung', 'alt="Gedung sekolah" class="foto-gedung"') + '<span class="lencana-logo">' + Aset.img('logo', 'alt="Logo sekolah"') + '</span></div>' +
-        '<div><h1>Halo, ' + esc(sapaanHormat(me)) + '</h1><p>' + esc(teks) + '</p><a class="tbl garis-biru pill" href="' + tujuan + '">' + (Sesi.boleh('surat') ? 'Lihat Rekomendasi' : 'Input Catatan') + '</a></div></section>' +
+      var item = function (ik, angkaV, lbl, tbl, href, utama) { return '<div class="item"><span class="ikon-bulat">' + ikon(ik) + '</span><div><div class="angka">' + angka(angkaV) + '</div><div class="lbl">' + lbl + '</div></div>' + (tbl ? '<a class="tautan-aksi" href="' + href + '">' + tbl + ikon('chevron_right', 'k') + '</a>' : '') + '</div>'; };
+      ctx.el.innerHTML = sapaDashboard(teks, tujuan, iz.konfirmasi && k.usulan ? k.usulan : 0) +
         '<div class="grid g-dash"><section class="kartu" style="display:flex;flex-direction:column"><div class="kartu-kepala" style="flex-wrap:nowrap"><h2>Tren Catatan</h2>' + pilBulan('bulanDash') + '</div>' +
         '<div style="flex:1;display:flex;align-items:flex-end">' + grafikGaris({ label: d.tren.map(function (t) { return t.label; }), seri: [{ data: d.tren.map(function (t) { return t.pelanggaran; }) }, { data: d.tren.map(function (t) { return t.kebaikan; }), kelas: 'garis-2' }], aktif: aktifIdx, tinggi: 300, lebar: 520, aria: 'Tren catatan per bulan' }) + '</div>' +
         '<div class="legenda-mini" style="margin-top:10px;justify-content:center"><span><i></i>Pelanggaran</span><span><i class="putus"></i>Kebaikan</span></div></section>' +
