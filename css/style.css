@@ -1010,6 +1010,34 @@ input[type=range] { accent-color: var(--primer); width: 100%; }
 .rek-poin { text-align: right; line-height: 1.1; } .rek-poin small { display: block; font-size: 11.5px; color: var(--redup); }
 @media (max-width: 767px) { .rek-baris { grid-template-columns: auto minmax(0, 1fr) auto; } .rek-baris .tbl { grid-column: 2 / -1; justify-self: start; } }
 
+/* ---------- v1.8: konfirmasi massal, Catatan Saya, Atur Wali Kelas ---------- */
+.alat-massal { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 4px 0 14px; margin-bottom: 6px; border-bottom: 1px solid var(--garis); }
+.alat-massal .pilih-semua { font-weight: 600; }
+.alat-massal .pilih-semua input { width: 20px; height: 20px; accent-color: var(--primer); }
+.alasan-tolak { color: var(--merah) !important; }
+/* K1: bilah "Setujui terpilih" menempel di bawah layar selama daftar digulir (sebelumnya baru terlihat di ujung daftar) */
+#bilahAksi { position: sticky; bottom: 12px; z-index: 6; }
+#bilahAksi .bilah-aksi { position: relative; bottom: auto; margin: 16px 0 0; border-radius: 18px; }
+@media (max-width: 767px) { #bilahAksi { bottom: calc(80px + env(safe-area-inset-bottom)); } #bilahAksi .bilah-aksi { margin: 12px 0 0; padding: 12px 14px; gap: 10px; } #bilahAksi .bilah-aksi .kanan { margin-left: 0; width: 100%; } #bilahAksi .bilah-aksi .kanan .tbl { flex: 1; justify-content: center; padding: 0 10px; } }
+.aw-alat { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.aw-daftar { display: grid; gap: 8px; }
+.aw-baris { display: grid; grid-template-columns: 80px minmax(0, 1fr) 18px minmax(0, 1.2fr); align-items: center; gap: 10px; background: var(--lembut-2); border-radius: 12px; padding: 8px 12px; border: 1px solid transparent; }
+.aw-baris.berubah { border-color: var(--primer-3); background: var(--lembut-3); }
+.aw-kelas b { font-size: 16px; } .aw-kelas small, .aw-lama small { display: block; color: var(--teks-2); font-size: 12px; }
+.aw-lama span { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aw-baru .inp { width: 100%; }
+.aw-catat { display: block; margin-top: 4px; font-size: 12px; color: var(--primer-teks); font-weight: 600; }
+.aw-ringkas { margin-top: 16px; display: grid; gap: 8px; }
+.aw-info { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 14px; color: var(--teks-2); }
+.aw-info .ik { color: var(--primer-teks); flex: none; margin-top: 2px; }
+.aw-info.peringatan, .aw-info.peringatan .ik { color: var(--kuning); }
+@media (max-width: 640px) {
+  .aw-baris { grid-template-columns: 64px minmax(0, 1fr); row-gap: 6px; }
+  .aw-baris .nk-panah { display: none; }
+  .aw-baru { grid-column: 1 / -1; }
+  .alat-massal .tbl { flex: 1; justify-content: center; }
+}
+
 /* ---------- Cetak ---------- */
 #cetak { display: none; }
 @media print {

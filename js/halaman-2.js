@@ -674,7 +674,7 @@ function tabPengguna(ctx, st, h) {
     Global.simpanPengguna = function () {
       var t = $('button[type=submit]', m); t.classList.add('sibuk');
       T('pengguna.simpan', { email: $('#pEmail').value, nama: $('#pNama').value, peran: $('#pPeran').value, kelas: $('#pKelas').value, nip: $('#pNip').value, hp: $('#pHp').value, status: $('#pStatus').value, sandi: baru ? $('#pSandi').value : '' }, { sesudah: [['pengguna.list', {}], ['kelas.list', {}]] })
-        .then(function () { Modal.tutup(); toast(setujui ? 'Pendaftar disetujui dan sudah bisa masuk.' : 'Pengguna disimpan.', 'sukses'); Setelah.cekBadge && Setelah.cekBadge(); Router.tampilkan({ diam: true }); }).catch(function (e) { t.classList.remove('sibuk'); galatKeToast(e); });
+        .then(function (r) { Modal.tutup(); toast((setujui ? 'Pendaftar disetujui dan sudah bisa masuk.' : 'Pengguna disimpan.') + teksDilepas(r && r.dilepas), 'sukses', r && r.dilepas && r.dilepas.length ? 8000 : undefined); Setelah.cekBadge && Setelah.cekBadge(); Router.tampilkan({ diam: true }); }).catch(function (e) { t.classList.remove('sibuk'); galatKeToast(e); });
     };
   }
   var cari = function (e) { return semua.filter(function (u) { return u.email === e; })[0]; };
@@ -704,7 +704,7 @@ function tabPengguna(ctx, st, h) {
 }
 function tabKelas(ctx, st, h) {
   var kelas = h[1], peng = h[2] || [];
-  $('#isiTab', ctx.el).innerHTML = '<section class="kartu"><div class="kartu-kepala"><div><h2>Kelas & Wali Kelas</h2><p>Kelas dibuat otomatis saat impor data siswa. Atur wali kelas dan guru mapel di sini.</p></div><div class="kanan"><button class="tbl garis" data-aksi="naikKelas">' + ikon('upgrade') + ' Kenaikan Kelas</button><button class="tbl" data-aksi="tambahKelas">' + ikon('add') + ' Tambah Kelas</button></div></div>' +
+  $('#isiTab', ctx.el).innerHTML = '<section class="kartu"><div class="kartu-kepala"><div><h2>Kelas & Wali Kelas</h2><p>Kelas dibuat otomatis saat impor data siswa. Atur wali kelas dan guru mapel di sini.</p></div><div class="kanan"><button class="tbl garis" data-aksi="naikKelas">' + ikon('upgrade') + ' Kenaikan Kelas</button>' + (kelas.length ? '<button class="tbl garis" data-aksi="aturWali">' + ikon('swap_vert') + ' Atur Wali Kelas</button>' : '') + '<button class="tbl" data-aksi="tambahKelas">' + ikon('add') + ' Tambah Kelas</button></div></div>' +
     (kelas.length ? '<div class="tabel-bungkus"><table class="tabel"><thead><tr><th>Kelas</th><th>Siswa Aktif</th><th>Wali Kelas</th><th>Guru Mapel</th><th>Status</th><th class="kanan">Aksi</th></tr></thead><tbody>' +
       kelas.map(function (k) { return '<tr><td><b>' + esc(k.kode) + '</b></td><td>' + k.siswa + '</td><td>' + (k.wali_email ? esc(k.wali_nama || k.wali_email) + '<br><small class="redup">' + esc(k.wali_email) + '</small>' : '<span class="redup">Belum diatur</span>') + '</td><td>' + (k.guru_email ? k.guru_email.split(',').length + ' guru' : '-') + '</td><td>' + lencana(k.aktif ? 'Aktif' : 'Nonaktif', k.aktif ? 'hijau' : 'abu') + '</td><td class="kanan"><button class="ikon-tbl" data-aksi="ubahKelas" data-k="' + esc(k.kode) + '" aria-label="Ubah" style="color:var(--primer-teks)">' + ikon('edit') + '</button><button class="ikon-tbl" data-aksi="hapusKelas" data-k="' + esc(k.kode) + '" aria-label="Hapus" title="Hapus kelas" style="color:var(--merah)">' + ikon('delete') + '</button></td></tr>'; }).join('') + '</tbody></table></div>' : kosong('Belum ada kelas', 'Impor data siswa untuk membuat kelas otomatis.', 'school')) + '</section>';
   function form(k) {
@@ -718,10 +718,11 @@ function tabKelas(ctx, st, h) {
     Global.simpanKelas = function () {
       var t = $('button[type=submit]', m); t.classList.add('sibuk');
       T('kelas.simpan', { kode: $('#kKode').value, wali_email: $('#kWali').value, guru_email: $('#kGuru').value, aktif: $('#kAktif').checked }, { sesudah: [['kelas.list', {}], ['pengguna.list', {}], ['auth.boot', {}]] })
-        .then(function () { Modal.tutup(); toast('Kelas disimpan.', 'sukses'); Router.tampilkan({ diam: true }); }).catch(function (e) { t.classList.remove('sibuk'); galatKeToast(e); });
+        .then(function (r) { Modal.tutup(); toast('Kelas disimpan.' + (r && r.dilepas ? ' ' + r.dilepas + ' tidak lagi menjadi wali ' + r.kode + '.' : ''), 'sukses', r && r.dilepas ? 7000 : undefined); Router.tampilkan({ diam: true }); }).catch(function (e) { t.classList.remove('sibuk'); galatKeToast(e); });
     };
   }
   ctx.aksi('tambahKelas', function () { form(null); });
+  ctx.aksi('aturWali', function () { formAturWali(kelas, peng); });   // v1.8 K2
   ctx.aksi('ubahKelas', function (el) { form(kelas.filter(function (k) { return k.kode === el.getAttribute('data-k'); })[0]); });
   ctx.aksi('hapusKelas', function (el) {
     var k = kelas.filter(function (x) { return x.kode === el.getAttribute('data-k'); })[0];
@@ -733,6 +734,93 @@ function tabKelas(ctx, st, h) {
     el.classList.add('sibuk');
     Q('siswa.list', {}, { paksa: true }).then(function (semua) { el.classList.remove('sibuk'); formNaikKelas(semua, kelas); }).catch(function (e) { el.classList.remove('sibuk'); galatKeToast(e); });
   });
+}
+/* v1.8 W1: kalimat "kelas … sebelumnya diampu …, sekarang dilepas" */
+function teksDilepas(d) {
+  if (!d || !d.length) return '';
+  return ' ' + d.map(function (x) { return x.nama + ' tidak lagi menjadi wali ' + x.kelas; }).join(', ') + '.';
+}
+/* ---------- [REV 2026-12-30] v1.8 K2: Atur Wali Kelas (tahun pelajaran baru) ----------
+ * Semua kelas dalam satu layar. Bawaan: wali tetap. "Ikut naik": wali kelas 7 & 8 naik bersama siswanya, wali kelas 9 → kelas 7 huruf sama.
+ * Memilih guru yang sudah dipilih di kelas lain = keduanya ditukar. Guru Mapel terpilih jadi Wali Kelas; wali tanpa kelas jadi Guru Mapel. */
+function formAturWali(kelas, peng) {
+  var urut = function (a, b) { return String(a).localeCompare(String(b), 'id', { numeric: true }); };
+  var aktif = (kelas || []).filter(function (k) { return k.aktif; }).sort(function (a, b) { return urut(a.kode, b.kode); });
+  if (!aktif.length) return toast('Belum ada kelas aktif.', 'peringatan');
+  var info = {}; (peng || []).forEach(function (u) { info[u.email] = u; });
+  var awal = {}, baru = {}, catat = {};
+  aktif.forEach(function (k) { awal[k.kode] = k.wali_email || ''; baru[k.kode] = awal[k.kode]; if (k.wali_email && !info[k.wali_email]) info[k.wali_email] = { email: k.wali_email, nama: k.wali_nama || k.wali_email, peran: '', status: 'Aktif' }; });
+  var waliKelasNonaktif = {}; (kelas || []).forEach(function (k) { if (!k.aktif && k.wali_email) waliKelasNonaktif[k.wali_email] = 1; });
+  var calon = Object.keys(info).map(function (e) { return info[e]; }).filter(function (u) { return u.status === 'Aktif' && u.peran !== 'Admin'; });
+  var grup = [['Wali Kelas', calon.filter(function (u) { return u.peran === 'Wali Kelas'; })], ['Guru Mapel', calon.filter(function (u) { return u.peran === 'Guru Mapel'; })], ['Lainnya', calon.filter(function (u) { return u.peran !== 'Wali Kelas' && u.peran !== 'Guru Mapel'; })]];
+  grup.forEach(function (g) { g[1].sort(function (a, b) { return urut(a.nama, b.nama); }); });
+  var nama = function (e) { return e ? (info[e] ? info[e].nama : e) : ''; };
+  var opsi = function (v) {
+    return '<option value="">— Belum diatur —</option>' + grup.filter(function (g) { return g[1].length; }).map(function (g) {
+      return '<optgroup label="' + esc(g[0]) + '">' + g[1].map(function (u) { return '<option value="' + esc(u.email) + '"' + (u.email === v ? ' selected' : '') + '>' + esc(u.nama) + '</option>'; }).join('') + '</optgroup>';
+    }).join('');
+  };
+  var m = Modal.buka({ judul: 'Atur Wali Kelas', lebar: true, tanpaFokus: true, tetap: true,
+    isi: '<p class="bantu" style="margin:0 0 14px">Pilih wali untuk setiap kelas. Bawaan: wali tetap. Memilih guru yang sudah dipilih di kelas lain akan menukar keduanya.</p>' +
+      '<div class="aw-alat"><button class="tbl garis kecil" data-aw-aksi="naik">' + ikon('upgrade', 'k') + ' Wali ikut naik bersama siswa</button><button class="tbl hantu kecil" data-aw-aksi="ulang">' + ikon('undo', 'k') + ' Kembalikan seperti sekarang</button></div>' +
+      '<div class="aw-daftar" id="awDaftar"></div><div class="aw-ringkas" id="awRingkas"></div>',
+    kaki: '<button class="tbl garis" data-tutup>Batal</button><button class="tbl" data-aw-simpan>' + ikon('check', 'k') + ' Simpan wali kelas</button>' });
+  function gambar() {
+    $('#awDaftar', m).innerHTML = aktif.map(function (k) {
+      var ubah = baru[k.kode] !== awal[k.kode];
+      return '<div class="aw-baris' + (ubah ? ' berubah' : '') + '"><div class="aw-kelas"><b>' + esc(k.kode) + '</b><small>' + k.siswa + ' siswa</small></div>' +
+        '<div class="aw-lama"><small>Sekarang</small><span>' + (awal[k.kode] ? esc(nama(awal[k.kode])) : '<i class="redup">Belum diatur</i>') + '</span></div><span class="nk-panah" aria-hidden="true">→</span>' +
+        '<div class="aw-baru"><select class="inp kecil-inp" data-aw="' + esc(k.kode) + '" aria-label="Wali baru kelas ' + esc(k.kode) + '">' + opsi(baru[k.kode]) + '</select>' + (catat[k.kode] && ubah ? '<small class="aw-catat">' + esc(catat[k.kode]) + '</small>' : '') + '</div></div>';
+    }).join('');
+    ringkas();
+  }
+  function hitung() {
+    var berubah = aktif.filter(function (k) { return baru[k.kode] !== awal[k.kode]; }).map(function (k) { return k.kode; });
+    var pegang = {}; aktif.forEach(function (k) { if (baru[k.kode]) (pegang[baru[k.kode]] = pegang[baru[k.kode]] || []).push(k.kode); });
+    var disentuh = {}; berubah.forEach(function (k) { if (awal[k]) disentuh[awal[k]] = 1; if (baru[k]) disentuh[baru[k]] = 1; });
+    var jadiWali = [], jadiGuru = [];
+    Object.keys(disentuh).forEach(function (e) {
+      var u = info[e]; if (!u) return; var punya = !!pegang[e] || !!waliKelasNonaktif[e];
+      if (punya && u.peran === 'Guru Mapel') jadiWali.push(u.nama); else if (!punya && u.peran === 'Wali Kelas') jadiGuru.push(u.nama);
+    });
+    return { berubah: berubah, kosong: aktif.filter(function (k) { return !baru[k.kode]; }).map(function (k) { return k.kode; }),
+      ganda: Object.keys(pegang).filter(function (e) { return pegang[e].length > 1; }).map(function (e) { return nama(e) + ' (' + pegang[e].join(', ') + ')'; }), jadiWali: jadiWali, jadiGuru: jadiGuru };
+  }
+  function ringkas() {
+    var h = hitung();
+    $('#awRingkas', m).innerHTML = '<div class="nk-ringkas" style="margin-top:0"><span class="lencana l-biru">' + h.berubah.length + ' kelas berganti wali</span>' + (h.kosong.length ? '<span class="lencana l-kuning">' + h.kosong.length + ' kelas belum punya wali</span>' : '') + '</div>' +
+      (h.jadiWali.length ? '<p class="aw-info">' + ikon('person_add', 'k') + '<span>Menjadi Wali Kelas: <b>' + h.jadiWali.map(esc).join(', ') + '</b></span></p>' : '') +
+      (h.jadiGuru.length ? '<p class="aw-info">' + ikon('person', 'k') + '<span>Tidak lagi memegang kelas, menjadi Guru Mapel: <b>' + h.jadiGuru.map(esc).join(', ') + '</b></span></p>' : '') +
+      (h.ganda.length ? '<p class="aw-info peringatan">' + ikon('warning', 'k') + '<span>Menjadi wali lebih dari satu kelas: ' + h.ganda.map(esc).join('; ') + '</span></p>' : '');
+    $('[data-aw-simpan]', m).disabled = !h.berubah.length;
+  }
+  m.addEventListener('change', function (e) {
+    var t = e.target; if (!t.hasAttribute('data-aw')) return;
+    var k = t.getAttribute('data-aw'), sebelumnya = baru[k], v = t.value; catat = {};
+    if (v) { var lain = aktif.map(function (x) { return x.kode; }).filter(function (x) { return x !== k && baru[x] === v; }); if (lain.length === 1) { baru[lain[0]] = sebelumnya; catat[lain[0]] = 'Ditukar dengan ' + k; catat[k] = 'Ditukar dengan ' + lain[0]; } }
+    baru[k] = v; gambar();
+  });
+  m.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-aw-aksi]'); if (!b) return; catat = {};
+    if (b.getAttribute('data-aw-aksi') === 'ulang') aktif.forEach(function (k) { baru[k.kode] = awal[k.kode]; });
+    else aktif.forEach(function (k) {
+      var x = String(k.kode).match(/^(\d+)(.*)$/); if (!x) return;
+      var t = Number(x[1]), asal = (t <= 7 ? 9 : t - 1) + x[2];
+      baru[k.kode] = awal[asal] !== undefined ? awal[asal] : '';
+      if (awal[asal] !== undefined && baru[k.kode]) catat[k.kode] = 'Dari ' + asal;
+    });
+    gambar();
+  });
+  $('[data-aw-simpan]', m).onclick = function () {
+    var btn = this, h = hitung(), peta = {}; h.berubah.forEach(function (k) { peta[k] = baru[k]; });
+    if (!h.berubah.length) return;
+    btn.classList.add('sibuk');
+    T('wali.atur', { peta: peta }, { sesudah: [['kelas.list', {}], ['pengguna.list', {}]] }).then(function (r) {
+      Modal.tutup(); Router.tampilkan({ diam: true });
+      toast('Wali kelas diperbarui untuk ' + r.berubah + ' kelas.' + (r.jadiWali.length ? ' Menjadi Wali Kelas: ' + r.jadiWali.join(', ') + '.' : '') + (r.jadiGuru.length ? ' Menjadi Guru Mapel: ' + r.jadiGuru.join(', ') + '.' : ''), 'sukses', 9000);
+    }).catch(function (e) { btn.classList.remove('sibuk'); galatKeToast(e); });
+  };
+  gambar();
 }
 /* ---------- Kenaikan kelas & kelulusan (v1.3): peta per kelas + pengecualian per siswa ---------- */
 function formNaikKelas(semua, daftarKelas) {
@@ -797,6 +885,8 @@ function formNaikKelas(semua, daftarKelas) {
     T('siswa.naikKelas', { konfirmasi: 'NAIK KELAS', peta: peta, khusus: kirim, ketLulus: $('#nkKetLulus', m).value }, { sesudah: [['kelas.list', {}], ['siswa.list', {}]], batasMs: 120000 }).then(function (x) {
       Modal.tutup(); Router.tampilkan({ diam: true });
       toast(x.naik + ' siswa naik kelas, ' + x.tidakNaik + ' tidak naik, ' + x.lulus + ' lulus.' + (x.lulus ? ' Lulusan ada di Pengaturan → Arsip & Cadangan.' : ''), 'sukses', 8000);
+      if (Sesi.me.peran === 'Admin') Modal.konfirmasi('Kenaikan kelas selesai', 'Lanjut atur wali kelas untuk tahun pelajaran baru? Bisa juga nanti dari Pengaturan → Kelas.', { ya: 'Atur Wali Kelas' })   // v1.8 K2
+        .then(function (ya) { if (ya) Promise.all([Q('kelas.list', {}, { paksa: true }), Q('pengguna.list', {}, { paksa: true })]).then(function (h) { formAturWali(h[0], h[1]); }).catch(galatKeToast); });
     }).catch(function (e) { btn.classList.remove('sibuk'); galatKeToast(e); });
   };
   gambarSiswa(); ringkas();

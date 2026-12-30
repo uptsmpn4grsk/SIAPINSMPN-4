@@ -81,7 +81,7 @@ var Shell = {
     this.ciut = true; try { this.ciut = localStorage.getItem('siapin_sisi_tetap') !== '1'; } catch (e) { }   // v1.5: bawaan ciut + buka saat disorot
     document.body.classList.add('app');
     /* v1.7: menu dikelompokkan (Harian · Data siswa · Administrasi); urutan menu dari server tetap */
-    var GRUP_NAV = { dashboard: 'Harian', input: 'Harian', piket: 'Harian', konfirmasi: 'Harian', siswa: 'Data siswa', rekap: 'Data siswa', rapor: 'Data siswa', surat: 'Administrasi', unggah: 'Administrasi', pengaturan: 'Administrasi' }, grupLalu = '';
+    var GRUP_NAV = { dashboard: 'Harian', input: 'Harian', catatan: 'Harian', piket: 'Harian', konfirmasi: 'Harian', siswa: 'Data siswa', rekap: 'Data siswa', rapor: 'Data siswa', surat: 'Administrasi', unggah: 'Administrasi', pengaturan: 'Administrasi' }, grupLalu = '';
     var menu = b.menu.map(function (m) {
       var g = GRUP_NAV[m.id] || 'Lainnya', kepala = g !== grupLalu ? '<div class="grup-nav' + (grupLalu ? '' : ' pertama') + '" role="presentation">' + esc(g) + '</div>' : ''; grupLalu = g;
       return kepala + '<a href="#/' + m.id + '" data-menu="' + m.id + '" title="' + esc(m.label) + '">' + ikon(m.ikon) + '<span class="lbl">' + esc(m.label) + '</span>' + (m.id === 'konfirmasi' ? '<span class="lencana-nav" data-badge="usulan" hidden></span>' : m.id === 'pengaturan' ? '<span class="lencana-nav" data-badge="pendaftar" title="Pendaftar menunggu persetujuan" hidden></span>' : '') + '</a>';
