@@ -926,7 +926,7 @@ function tabUmum(ctx, st, h) {
     '<section class="kartu jarak"><div class="kartu-kepala"><h2>' + ikon('settings') + 'Pemeliharaan Data</h2></div><div style="display:flex;gap:12px;flex-wrap:wrap">' +
     '<button class="tbl garis" data-aksi="hitungUlang">' + ikon('sync') + ' Hitung ulang poin semua siswa</button><button class="tbl garis" data-aksi="segarkan">' + ikon('refresh') + ' Segarkan data dari Sheets</button>' +
     (p.keamanan.spreadsheetUrl ? '<a class="tbl garis" target="_blank" rel="noopener" href="' + esc(p.keamanan.spreadsheetUrl) + '">' + ikon('table_view') + ' Buka Spreadsheet</a>' : '') + (p.keamanan.folderUrl ? '<a class="tbl garis" target="_blank" rel="noopener" href="' + esc(p.keamanan.folderUrl) + '">' + ikon('open_in_new') + ' Folder Drive</a>' : '') +
-    '</div><p class="bantu" style="margin-top:12px">Bila Anda mengubah data langsung di Google Sheets, klik "Segarkan data" agar aplikasi memakai data terbaru. SIAPIN v' + esc(p.versi) + '.</p></section>';
+    '</div><p class="bantu" style="margin-top:12px">Perubahan yang Anda buat langsung di Google Sheets dikenali otomatis dalam beberapa detik. Bila data di aplikasi belum sesuai, klik "Segarkan data dari Sheets". SIAPIN v' + esc(p.versi) + '.</p></section>';
   ctx.aksi('cekPiket', function () {
     var kode = $$('#cekPiket input:checked', ctx.el).map(function (i) { return i.value; });
     $('#u_ATURAN_PIKET', ctx.el).value = kode.join(', '); $('#nCekPiket', ctx.el).textContent = kode.length + ' dipilih';
